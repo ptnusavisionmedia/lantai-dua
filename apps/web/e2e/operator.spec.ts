@@ -402,3 +402,129 @@ test.describe('unit demo', () => {
     );
   });
 });
+
+// ── Pelanggan dengan unit diservis (Fase 1C-3, desain §5.7) ────────────────────
+// Keadaan "belum dapat unit" disiapkan admin (rencana 1C-3 P6); logika R6 sendiri dites di database.
+
+test.describe('pelanggan dengan unit diservis', () => {
+  const DAV3 = 'L2-RZR-DAV3PRO-BLK';
+  const U1 = 'DM-E-001';
+  const U2 = 'DM-E-002';
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  test.beforeAll(async () => {
+    await clearReservations([CUSTOMER]);
+    await createTestUnit(U1, DAV3);
+    await createTestUnit(U2, DAV3);
+  });
+  test.beforeEach(async () => {
+    await clearReservations([CUSTOMER]);
+    await setUnitStatus(U1, 'available');
+    await setUnitStatus(U2, 'available');
+  });
+  test.afterAll(async () => {
+    await clearReservations([CUSTOMER]);
+    await deleteTestUnits([U1, U2]);
+  });
+
+  /** Reservasi DeathAdder');
+
+  test.beforeAll(async () => {
+    await clearReservations([CUSTOMER]);
+    await createTestUnit(U1, DAV3);
+    await createTestUnit(U2, DAV3);
+  });
+  test.beforeEach(async () => {
+    await clearReservations([CUSTOMER]);
+    await setUnitStatus(U1, 'available');
+    await setUnitStatus(U2, 'available');
+  });
+  test.afterAll(async () => {
+    await clearReservations([CUSTOMER]);
+    await deleteTestUnits([U1, U2]);
+  });
+
+  /** Reservasi DeathAdder + headset yang item DeathAdder-nya belum dapat unit karena U2 diservis. */
+  async function partlyLost(start: Date): Promise<string> {
+    const code = await make([DAV3, HEADSET], start);
+    await markItemLost(code, DAV3, U2);
+    await setUnitStatus(U2, 'servicing', minutesFromNow(240));
+    return code;
+  }
+
+  async function asCustomer(page: Page, code: string): Promise<void> {
+    await login(page, CUSTOMER, `/akun/reservasi/${code}`);
+    await expect(page).toHaveURL(`/akun/reservasi/${code}`, { timeout: 15_000 });
+  }
+
+  test('offers the three choices before the session and keeps the rest of the reservation', async ({
+    page,
+  }) => {
+    const code = await partlyLost(at(180));
+    await asCustomer(page, code);
+    await expect(
+      page.getByText(
+        new RegExp(
+          `^Unit demo ${escapeRe(variantLabelOf(DAV3))} sedang diservis sampai .+, dan unit penggantinya belum ada\\.$`,
+        ),
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(`${variantLabelOf(DAV3)} · Unit belum tersedia`)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ganti jadwal' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Batalkan reservasi' })).toBeVisible();
+    await page.getByRole('button', { name: 'Tetap datang tanpa unit ini' }).click();
+    await page.getByRole('button', { name: 'Ya, tetap datang' }).click();
+    await expect(page.getByText(/sedang diservis/)).toHaveCount(0);
+    await expect(page.getByText(variantLabelOf(DAV3))).toHaveCount(0);
+    await expect(page.getByText(variantLabelOf(HEADSET), { exact: false })).toBeVisible();
+    expect(await reservationStatus(code)).toBe('scheduled');
+  });
+
+  test('reschedules with the same variants', async ({ page }) => {
+    const code = await partlyLost(at(180));
+    await asCustomer(page, code);
+    await page.getByRole('button', { name: 'Ganti jadwal' }).click();
+    await page.getByRole('button', { name: 'Ya, ganti jadwal' }).click();
+    await expect(page).toHaveURL(/\/reservasi\/baru\?varian=/, { timeout: 15_000 });
+    expect(page.url()).toContain(DAV3);
+    expect(page.url()).toContain(HEADSET);
+    expect(await reservationStatus(code)).toBe('cancelled');
+  });
+
+  test('lets an affected customer cancel 30 minutes before the session', async ({ page }) => {
+    const code = await partlyLost(at(30));
+    await asCustomer(page, code);
+    await page.getByRole('button', { name: 'Batalkan reservasi' }).click();
+    await page.getByRole('button', { name: 'Ya, batalkan' }).click();
+    await expect.poll(() => reservationStatus(code)).toBe('cancelled');
+  });
+
+  test('hides the choices once the session has started', async ({ page }) => {
+    const code = await partlyLost(at(-5));
+    await asCustomer(page, code);
+    await expect(page.getByText('Staf toko akan membantu di lokasi.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ganti jadwal' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tetap datang tanpa unit ini' })).toHaveCount(0);
+  });
+
+  test('shows a message when the unit came back meanwhile', async ({ page }) => {
+    const code = await partlyLost(at(180));
+    await asCustomer(page, code);
+    await expect(page.getByRole('button', { name: 'Tetap datang tanpa unit ini' })).toBeVisible();
+    await setUnitStatus(U2, 'available'); // servis selesai: item pulih ke U2
+    await page.getByRole('button', { name: 'Tetap datang tanpa unit ini' }).click();
+    await page.getByRole('button', { name: 'Ya, tetap datang' }).click();
+    await expect(
+      page.getByText('Unit di reservasi ini sudah tersedia lagi. Data sudah dimuat ulang.'),
+    ).toBeVisible();
+    expect(await unitOfItem(code, DAV3)).toBe(U2);
+  });
+
+  test('flags the reservation card', async ({ page }) => {
+    const code = await partlyLost(at(180));
+    await login(page, CUSTOMER, '/akun/reservasi');
+    await expect(page).toHaveURL('/akun/reservasi', { timeout: 15_000 });
+    const card = page.locator('article', { hasText: code });
+    await expect(card.getByText('⚠ Perlu tindakan: unit diservis')).toBeVisible();
+  });
+});

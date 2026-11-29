@@ -1,5 +1,6 @@
 import {
   formatSession,
+  hasLost,
   type ReservationView,
   reservationStatusLabel,
 } from '@lantai-dua/shared/reservation';
@@ -30,6 +31,9 @@ export function ReservationCard({
         <StatusLine tone={label.tone} text={label.text} />
         <p className="font-medium text-ink">{formatSession(r.startsAt, r.endsAt)}</p>
         <p className="text-sm [overflow-wrap:anywhere] text-ink-muted">{summary(r)}</p>
+        {r.status === 'scheduled' && hasLost(r) && (
+          <p className="text-sm font-medium text-warning">⚠ Perlu tindakan: unit diservis</p>
+        )}
         <Link
           href={`/akun/reservasi/${r.code}`}
           className="inline-flex min-h-11 items-center font-mono text-sm text-primary underline-offset-4 hover:underline"

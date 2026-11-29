@@ -1,9 +1,28 @@
 'use client';
 
-import { MAX_ITEMS, type ReservableVariant, variantLabel } from '@lantai-dua/shared/reservation';
+import {
+  formatShortDay,
+  MAX_ITEMS,
+  type ReservableVariant,
+  slotTime,
+  variantLabel,
+} from '@lantai-dua/shared/reservation';
 import { useRef } from 'react';
 import { Button } from '../button';
 import { X } from '../icons';
+
+/**
+ * Label servis: "Sedang diservis" kalau semua unitnya diservis tanpa perkiraan, atau "Diservis sampai
+ * Sen, 30 Nov · 15.00" kalau semua unitnya diservis dengan perkiraan (desain 1C-3 §5.8). Hari selalu
+ * ditulis, supaya teks server dan browser sama.
+ */
+function servicingLabel(v: ReservableVariant): string | null {
+  if (v.assignableUnits === 0) return 'Sedang diservis';
+  if (v.servicingUntil && Date.parse(v.servicingUntil) > Date.now()) {
+    return `Diservis sampai ${formatShortDay(v.servicingUntil)} · ${slotTime(v.servicingUntil)}`;
+  }
+  return null;
+}
 
 /**
  * Pilihan varian demo: chip yang bisa dihapus, lalu tombol "+ Tambah" yang membuka dialog berisi
@@ -49,8 +68,8 @@ export function VariantPicker({
               className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border border-border-input bg-surface py-1 pr-1 pl-4 text-sm text-ink"
             >
               <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-              {v.assignableUnits === 0 && (
-                <span className="text-[13px] text-ink-muted">· Sedang diservis</span>
+              {servicingLabel(v) && (
+                <span className="text-[13px] text-ink-muted">· {servicingLabel(v)}</span>
               )}
               <button
                 type="button"
@@ -108,8 +127,8 @@ export function VariantPicker({
                       className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 text-left text-sm hover:bg-surface-sunken disabled:cursor-not-allowed disabled:text-ink-muted disabled:hover:bg-transparent"
                     >
                       <span>{variantLabel(v)}</span>
-                      {v.assignableUnits === 0 && (
-                        <span className="shrink-0 text-[13px]">Sedang diservis</span>
+                      {servicingLabel(v) && (
+                        <span className="shrink-0 text-[13px]">{servicingLabel(v)}</span>
                       )}
                     </button>
                   </li>

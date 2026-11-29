@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
 import {
   clearReservations,
+  createTestUnit,
+  deleteTestUnits,
   minutesFromNow,
   reserveAs,
+  setUnitStatus,
   setWhatsapp,
   shiftReservation,
   startsAtOn,
@@ -338,5 +341,43 @@ test.describe('status dari toko', () => {
 
   test.afterAll(async () => {
     await clearReservations([OTHER]);
+  });
+});
+
+// ── Varian yang semua unitnya diservis dengan perkiraan (Fase 1C-3, desain §5.8) ──
+// Unit tes DM-E-003 untuk Essential 75 HE · Clear White, varian tanpa unit data contoh.
+// HyperX Cloud II tidak dipakai di sini, karena tes lain mengandalkannya.
+
+test.describe('varian yang diservis dengan perkiraan', () => {
+  const CWH = 'L2-PRS-ESS75HE-CWH';
+  const UNIT = 'DM-E-003';
+  const tomorrow = wibDateIn(1);
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  test.beforeAll(async () => {
+    await createTestUnit(UNIT, CWH);
+    await setUnitStatus(UNIT, 'servicing', new Date(startsAtOn(tomorrow, '15.00')));
+  });
+  test.afterAll(async () => {
+    await deleteTestUnits([UNIT]);
+  });
+
+  test('lets a customer pick it, and only closes the slots before the estimate', async ({
+    page,
+  }) => {
+    await page.goto(`/reservasi/baru?tanggal=${tomorrow}`);
+    await page.getByRole('button', { name: '+ Tambah' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tambah unit demo' });
+    const option = dialog.getByRole('button', { name: new RegExp(escapeRe(variantLabelOf(CWH))) });
+    await expect(option).toBeEnabled();
+    await expect(option.getByText(/^Diservis sampai .+ · 15\.00$/)).toBeVisible();
+    await option.click();
+    await expect(page).toHaveURL(new RegExp(`varian=${CWH}`));
+    await expect(page.getByText(/^· Diservis sampai .+ · 15\.00$/)).toBeVisible();
+    const before = page.getByRole('radio', { name: '14.30' });
+    await expect(before).toBeDisabled();
+    await before.focus();
+    await expect(page.getByText(`Unit demo ${variantLabelOf(CWH)} sedang diservis`)).toBeVisible();
+    await expect(page.getByRole('radio', { name: '15.00' })).toBeEnabled();
   });
 });

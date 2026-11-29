@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { StatusLine } from '@/components/catalog/status-line';
 import { Notice } from '@/components/notice';
 import { CancelReservation } from '@/components/reservation/cancel-reservation';
+import { LostUnitNotice } from '@/components/reservation/lost-unit-notice';
 import { ReservationQr } from '@/components/reservation/reservation-qr';
 import { getMyReservation, getStoreInfo } from '@/lib/reservation-data';
 
@@ -39,6 +40,12 @@ export default async function ReservasiDetailPage({ params, searchParams }: Prop
   const live = isLive(r, now);
   const upcoming = r.status === 'scheduled' && new Date(r.endsAt).getTime() > now.getTime();
   const isNew = (await searchParams).baru === '1' && r.status === 'scheduled';
+  // Unit yang diservis tanpa pengganti (R6, desain 1C-3 §5.7). Pilihan hanya sebelum sesi mulai.
+  const lost = upcoming
+    ? r.items.flatMap((i) => (i.lost ? [{ name: i.name, lost: i.lost }] : []))
+    : [];
+  const started = new Date(r.startsAt).getTime() <= now.getTime();
+  const choices = lost.length > 0 && !started;
   const event = {
     code: r.code,
     startsAt: r.startsAt,
@@ -57,6 +64,15 @@ export default async function ReservasiDetailPage({ params, searchParams }: Prop
       </div>
 
       {isNew && <Notice tone="success">Reservasi berhasil dibuat.</Notice>}
+
+      <LostUnitNotice
+        code={r.code}
+        lost={lost}
+        started={started}
+        canKeep={r.items.some((i) => i.unitId !== null)}
+        nowIso={now.toISOString()}
+        cancel={canCancel(r, info, now) ? <CancelReservation code={r.code} /> : null}
+      />
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 space-y-5">
@@ -86,7 +102,11 @@ export default async function ReservasiDetailPage({ params, searchParams }: Prop
                 <ul className="grid gap-1 text-base text-ink">
                   {r.items.map((i) => (
                     <li key={`${i.name}-${i.unitCode}`} className="[overflow-wrap:anywhere]">
-                      {i.unitCode ? `${i.name} · ${i.unitCode}` : i.name}
+                      {i.lost
+                        ? `${i.name} · Unit belum tersedia`
+                        : i.unitCode
+                          ? `${i.name} · ${i.unitCode}`
+                          : i.name}
                     </li>
                   ))}
                 </ul>
@@ -119,6 +139,7 @@ export default async function ReservasiDetailPage({ params, searchParams }: Prop
       )}
 
       {upcoming &&
+        !choices &&
         (canCancel(r, info, now) ? (
           <CancelReservation code={r.code} />
         ) : (
