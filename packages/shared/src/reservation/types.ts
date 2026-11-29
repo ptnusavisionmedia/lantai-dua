@@ -32,6 +32,8 @@ export type ReservableVariant = {
   areaName: string;
   assignableUnits: number;
   servicingUnits: number;
+  /** Perkiraan paling awal kalau semua unit varian ini diservis dengan perkiraan. */
+  servicingUntil: string | null;
 };
 
 /** Satu slot dari `reservation_slots`, dengan tanggal dan jam WIB. */
@@ -67,7 +69,15 @@ export type ReservationQuery = {
   bawa: string | null;
 };
 
-export type ReservationItemView = { name: string; unitCode: string | null };
+/** Unit yang hilang karena servis atau pensiun, dan belum ada penggantinya (desain 1C-3 §5.4). */
+export type LostInfo = { unitCode: string; serviceUntil: string | null };
+
+export type ReservationItemView = {
+  name: string;
+  unitCode: string | null;
+  unitId: string | null;
+  lost: LostInfo | null;
+};
 
 export type ReservationView = {
   id: string;
@@ -96,7 +106,12 @@ export type ReservationRowWithItems = {
       name: string;
       product: { model_name: string; brand: { name: string } | null } | null;
     } | null;
-    unit: { code: string; area: { name: string } | null } | null;
+    unit: { id: string; code: string; area: { name: string } | null } | null;
+    lost_unit: {
+      code: string;
+      service_until: string | null;
+      area: { name: string } | null;
+    } | null;
   }[];
 };
 
@@ -110,7 +125,7 @@ export type StaffAction =
   | 'undo_complete'
   | 'attended';
 
-export type OperatorItem = { name: string; unitCode: string | null; areaName: string | null };
+export type OperatorItem = ReservationItemView & { areaName: string | null };
 
 /** Reservasi untuk layar operator: ditambah kontak pelanggan (O7) dan catatan kebersihan (R14). */
 export type OperatorReservation = Omit<ReservationView, 'items'> & {
@@ -119,6 +134,8 @@ export type OperatorReservation = Omit<ReservationView, 'items'> & {
   whatsapp: string | null;
   hygieneNotes: string[];
   createdAt: string;
+  /** Area yang kursinya dipegang reservasi ini (rencana 1C-3 P14). */
+  seatAreaIds: string[];
 };
 
 /** Bentuk select reservasi untuk operator: seperti `ReservationRowWithItems`, ditambah kategori. */
@@ -133,9 +150,95 @@ export type OperatorReservationRow = Omit<ReservationRowWithItems, 'reservation_
         category: { hygiene_note: string | null } | null;
       } | null;
     } | null;
-    unit: { code: string; area: { name: string } | null } | null;
+    unit: { id: string; code: string; area: { name: string } | null } | null;
+    lost_unit: {
+      code: string;
+      service_until: string | null;
+      area: { name: string } | null;
+    } | null;
   }[];
+  reservation_seats: { area_id: string }[];
 };
 
 /** Keadaan koneksi realtime di layar operator. */
 export type LiveState = 'live' | 'reconnecting' | 'offline';
+
+// ── Unit demo (Fase 1C-3) ─────────────────────────────────────────────────────
+
+export type DemoUnitStatus = 'available' | 'in_use' | 'servicing' | 'retired';
+
+/** Unit untuk papan operator. */
+export type BoardUnit = {
+  id: string;
+  code: string;
+  /** "Merek Model · Varian". */
+  name: string;
+  areaId: string;
+  areaName: string;
+  areaReservable: boolean;
+  areaCapacity: number;
+  status: DemoUnitStatus;
+  serviceUntil: string | null;
+  statusChangedAt: string;
+};
+
+/** Bentuk select `demo_units` dengan varian, produk, merek, dan area. */
+export type BoardUnitRow = {
+  id: string;
+  code: string;
+  status: DemoUnitStatus;
+  service_until: string | null;
+  status_changed_at: string;
+  variant: {
+    name: string;
+    product: { model_name: string; brand: { name: string } | null } | null;
+  } | null;
+  area: { id: string; name: string; is_reservable: boolean; capacity: number } | null;
+};
+
+/** Jam buka satu hari ("10.00"), atau null kalau tutup. */
+export type OpeningDay = { opens: string; closes: string } | null;
+
+/** Jam buka per hari ISO (1 = Senin … 7 = Minggu) dan tanggal libur `YYYY-MM-DD`. */
+export type OpeningWeek = {
+  byIsoDow: Record<1 | 2 | 3 | 4 | 5 | 6 | 7, OpeningDay>;
+  closures: string[];
+};
+
+/** Sisa slot berjalan ditambah slot berikutnya (desain 1C-3 §5.5). */
+export type LendWindow = {
+  start: Date;
+  end: Date;
+  current: { start: Date; end: Date };
+  next: { start: Date; end: Date } | null;
+};
+
+/** Keadaan unit yang tampil di papan (desain 1C-3 §5.1). */
+export type UnitState =
+  | { kind: 'servicing'; until: string }
+  | { kind: 'servicing_lapsed'; until: string }
+  | { kind: 'servicing_open' }
+  | { kind: 'walk_in'; since: string }
+  | { kind: 'in_session'; code: string }
+  | { kind: 'session_overdue'; code: string }
+  | { kind: 'lendable' }
+  | { kind: 'booked'; at: string }
+  | { kind: 'available' };
+
+/** Satu baris hasil `staff_set_unit_status`. */
+export type UnitChange = {
+  kind: 'moved' | 'lost' | 'healed';
+  reservationCode: string;
+  startsAt: string;
+  unitCode: string | null;
+};
+
+/** Satu baris riwayat unit (`unit_history`). */
+export type UnitEvent = {
+  createdAt: string;
+  oldStatus: DemoUnitStatus;
+  newStatus: DemoUnitStatus;
+  serviceUntil: string | null;
+  note: string | null;
+  actorName: string | null;
+};

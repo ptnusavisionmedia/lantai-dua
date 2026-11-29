@@ -1,6 +1,10 @@
 import type { Database } from '../database.types';
 import { slotTime, wibDate } from './time';
 import type {
+  BoardUnit,
+  BoardUnitRow,
+  DemoUnitStatus,
+  LostInfo,
   OperatorReservation,
   OperatorReservationRow,
   ReservableVariant,
@@ -9,12 +13,16 @@ import type {
   ReservationView,
   Slot,
   SlotReason,
+  UnitChange,
+  UnitEvent,
 } from './types';
 
 type Functions = Database['public']['Functions'];
 type ReservableRow = Functions['reservable_variants']['Returns'][number];
 type SlotRow = Functions['reservation_slots']['Returns'][number];
 type SettingsRow = Database['public']['Tables']['store_settings']['Row'];
+type UnitChangeRow = Functions['staff_set_unit_status']['Returns'][number];
+type UnitEventRow = Functions['unit_history']['Returns'][number];
 
 const REASONS: readonly string[] = [
   'closed',
@@ -41,6 +49,8 @@ export function fromReservableRow(row: ReservableRow): ReservableVariant {
     areaName: row.area_name,
     assignableUnits: row.assignable_units,
     servicingUnits: row.servicing_units,
+    // Tipe hasil fungsi selalu non-null, padahal kolom ini null kalau ada unit yang tidak diservis.
+    servicingUntil: (row.servicing_until as string | null) ?? null,
   };
 }
 
@@ -87,16 +97,31 @@ export function fromSettingsRow(
 
 type ItemRow = ReservationRowWithItems['reservation_items'][number];
 
+type VariantRow = ItemRow['variant'];
+
 /** "Merek Model · Varian", atau "Unit demo" kalau variannya tidak terbaca. */
-function itemName(i: ItemRow): string {
-  const product = i.variant?.product;
-  return i.variant && product
-    ? `${product.brand?.name ? `${product.brand.name} ` : ''}${product.model_name} · ${i.variant.name}`
+function variantName(variant: VariantRow): string {
+  const product = variant?.product;
+  return variant && product
+    ? `${product.brand?.name ? `${product.brand.name} ` : ''}${product.model_name} · ${variant.name}`
     : 'Unit demo';
 }
 
-/** Nama item "Merek Model · Varian"; area diambil dari unit pertama yang punya area. */
+function lostOf(i: ItemRow): LostInfo | null {
+  return i.lost_unit
+    ? { unitCode: i.lost_unit.code, serviceUntil: i.lost_unit.service_until }
+    : null;
+}
+
+/**
+ * Nama item "Merek Model · Varian". Area diambil dari unit pertama yang punya area, atau dari unit
+ * yang hilang kalau semua item belum dapat unit.
+ */
 export function fromReservationRow(row: ReservationRowWithItems): ReservationView {
+  const areaName =
+    row.reservation_items.find((i) => i.unit?.area)?.unit?.area?.name ??
+    row.reservation_items.find((i) => i.lost_unit?.area)?.lost_unit?.area?.name ??
+    null;
   return {
     id: row.id,
     code: row.code,
@@ -105,10 +130,12 @@ export function fromReservationRow(row: ReservationRowWithItems): ReservationVie
     endsAt: row.ends_at,
     note: row.note,
     cancelReason: row.cancel_reason,
-    areaName: row.reservation_items.find((i) => i.unit?.area)?.unit?.area?.name ?? null,
+    areaName,
     items: row.reservation_items.map((i) => ({
-      name: itemName(i),
+      name: variantName(i.variant),
       unitCode: i.unit?.code ?? null,
+      unitId: i.unit?.id ?? null,
+      lost: lostOf(i),
     })),
   };
 }
@@ -130,13 +157,55 @@ export function fromOperatorRow(
   return {
     ...base,
     items: row.reservation_items.map((i) => ({
-      name: itemName(i),
+      name: variantName(i.variant),
       unitCode: i.unit?.code ?? null,
+      unitId: i.unit?.id ?? null,
       areaName: i.unit?.area?.name ?? null,
+      lost: lostOf(i),
     })),
     customerName: contact?.full_name.trim() || 'Pelanggan',
     whatsapp: contact?.whatsapp ?? null,
     hygieneNotes,
     createdAt: row.created_at,
+    seatAreaIds: (row.reservation_seats ?? []).map((s) => s.area_id),
+  };
+}
+
+/** Unit untuk papan operator. Area yang tidak terbaca dianggap tidak bisa direservasi. */
+export function fromBoardUnitRow(row: BoardUnitRow): BoardUnit {
+  return {
+    id: row.id,
+    code: row.code,
+    name: variantName(row.variant),
+    areaId: row.area?.id ?? '',
+    areaName: row.area?.name ?? 'Area demo',
+    areaReservable: row.area?.is_reservable ?? false,
+    areaCapacity: row.area?.capacity ?? 0,
+    status: row.status,
+    serviceUntil: row.service_until,
+    statusChangedAt: row.status_changed_at,
+  };
+}
+
+const CHANGE_KINDS: readonly string[] = ['moved', 'lost', 'healed'];
+
+/** Satu baris hasil `staff_set_unit_status`. Jenis yang tidak dikenal dianggap `lost`. */
+export function fromUnitChangeRow(row: UnitChangeRow): UnitChange {
+  return {
+    kind: CHANGE_KINDS.includes(row.kind) ? (row.kind as UnitChange['kind']) : 'lost',
+    reservationCode: row.reservation_code,
+    startsAt: row.starts_at,
+    unitCode: (row.unit_code as string | null) ?? null,
+  };
+}
+
+export function fromUnitEventRow(row: UnitEventRow): UnitEvent {
+  return {
+    createdAt: row.created_at,
+    oldStatus: row.old_status as DemoUnitStatus,
+    newStatus: row.new_status as DemoUnitStatus,
+    serviceUntil: (row.service_until as string | null) ?? null,
+    note: (row.note as string | null) ?? null,
+    actorName: (row.actor_name as string | null) ?? null,
   };
 }

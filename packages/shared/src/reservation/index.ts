@@ -3,11 +3,14 @@ export { isReservationCode, RESERVATION_CODE } from './code';
 export { cancelErrorText, createErrorText, slotReasonText, variantLabel } from './messages';
 export { MAX_ITEMS, parseReservationQuery, serializeReservationQuery } from './query';
 export {
+  fromBoardUnitRow,
   fromOperatorRow,
   fromReservableRow,
   fromReservationRow,
   fromSettingsRow,
   fromSlotRow,
+  fromUnitChangeRow,
+  fromUnitEventRow,
 } from './rows';
 export {
   CANCEL_REASON,
@@ -32,8 +35,27 @@ export {
   formatDuration,
   formatMoment,
   formatSession,
+  formatShortDay,
+  formatShortMoment,
   msUntilWibMidnight,
   slotTime,
   wibDate,
 } from './time';
 export type * from './types';
+export {
+  defaultServiceUntil,
+  hasLost,
+  keepErrorText,
+  lendWindow,
+  lostNoticeText,
+  lostWhatsappText,
+  openingOn,
+  SERVICE_MAX_DAYS,
+  seatsBooked,
+  UNIT_NOTE_MAX,
+  unitChangeSummary,
+  unitErrorText,
+  unitSavedText,
+  unitState,
+  unitStateText,
+} from './units';

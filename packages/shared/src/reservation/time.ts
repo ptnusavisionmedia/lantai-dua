@@ -81,6 +81,18 @@ export function formatMoment(iso: string): string {
   return `${formatDay(iso)} · ${slotTime(iso)} WIB`;
 }
 
+/** Hari WIB tanpa tahun: "Min, 29 Nov". */
+export function formatShortDay(iso: string): string {
+  const p = longParts.formatToParts(new Date(iso));
+  return `${part(p, 'weekday')}, ${part(p, 'day')} ${part(p, 'month')}`;
+}
+
+/** "15.00" kalau hari WIB-nya sama dengan `now`, selain itu "Min, 29 Nov · 15.00". */
+export function formatShortMoment(iso: string, now: Date): string {
+  if (wibDate(new Date(iso)) === wibDate(now)) return slotTime(iso);
+  return `${formatShortDay(iso)} · ${slotTime(iso)}`;
+}
+
 /** 30 → "30 menit", 60 → "1 jam", 90 → "1 jam 30 menit". */
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);

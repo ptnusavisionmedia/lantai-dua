@@ -53,6 +53,18 @@ describe('canCancel', () => {
     expect(canCancel({ status: 'scheduled', startsAt: at(60) }, SETTINGS, now)).toBe(false);
     expect(canCancel({ status: 'scheduled', startsAt: at(10) }, SETTINGS, now)).toBe(false);
   });
+  it('lets a reservation with a lost item be cancelled until it starts', () => {
+    const lost = [{ lost: { unitCode: 'DM-K-003', serviceUntil: null } }];
+    expect(canCancel({ status: 'scheduled', startsAt: at(30), items: lost }, SETTINGS, now)).toBe(
+      true,
+    );
+    expect(canCancel({ status: 'scheduled', startsAt: at(0), items: lost }, SETTINGS, now)).toBe(
+      false,
+    );
+    expect(
+      canCancel({ status: 'scheduled', startsAt: at(30), items: [{ lost: null }] }, SETTINGS, now),
+    ).toBe(false);
+  });
   it('refuses anything not scheduled', () => {
     expect(canCancel({ status: 'cancelled', startsAt: at(600) }, SETTINGS, now)).toBe(false);
   });

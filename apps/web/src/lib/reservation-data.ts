@@ -62,7 +62,7 @@ export async function listSlots(from: string, to: string, variantIds: string[]):
 }
 
 const RESERVATION_SELECT =
-  'id, code, status, starts_at, ends_at, note, cancel_reason, reservation_items(variant:product_variants(name, product:products(model_name, brand:brands(name))), unit:demo_units!reservation_items_unit_id_fkey(code, area:demo_areas(name)))';
+  'id, code, status, starts_at, ends_at, note, cancel_reason, reservation_items(variant:product_variants(name, product:products(model_name, brand:brands(name))), unit:demo_units!reservation_items_unit_id_fkey(id, code, area:demo_areas(name)), lost_unit:demo_units!reservation_items_lost_unit_id_fkey(code, service_until, area:demo_areas(name)))';
 
 /** Reservasi milik pelanggan yang login (RLS), urut dari jadwal paling awal. */
 export const listMyReservations = cache(async (): Promise<ReservationView[]> => {

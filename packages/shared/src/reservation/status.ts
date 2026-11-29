@@ -1,5 +1,5 @@
 import type { Tone } from '../catalog/types';
-import type { ReservationSettings, ReservationStatus, ReservationView } from './types';
+import type { LostInfo, ReservationSettings, ReservationStatus, ReservationView } from './types';
 
 /**
  * Label status. Terjadwal yang sudah lewat ditulis "Sudah lewat". Pembatalan yang punya alasan
@@ -36,12 +36,16 @@ export function isLive(r: Pick<ReservationView, 'status' | 'endsAt'>, now: Date)
   );
 }
 
-/** Bisa dibatalkan pelanggan: masih Terjadwal dan sebelum batas batal. */
+/**
+ * Bisa dibatalkan pelanggan: masih Terjadwal dan sebelum batas batal. Reservasi yang punya item
+ * belum dapat unit boleh dibatalkan sampai sesi mulai, karena itu kesalahan toko (desain 1C-3 §5.7).
+ */
 export function canCancel(
-  r: Pick<ReservationView, 'status' | 'startsAt'>,
+  r: Pick<ReservationView, 'status' | 'startsAt'> & { items?: { lost: LostInfo | null }[] },
   s: ReservationSettings,
   now: Date,
 ): boolean {
   if (r.status !== 'scheduled') return false;
-  return now.getTime() < new Date(r.startsAt).getTime() - s.cancelCutoffMinutes * 60_000;
+  const cutoff = r.items?.some((i) => i.lost !== null) ? 0 : s.cancelCutoffMinutes;
+  return now.getTime() < new Date(r.startsAt).getTime() - cutoff * 60_000;
 }

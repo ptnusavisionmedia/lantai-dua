@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatMoment,
   formatSession,
+  formatShortMoment,
   msUntilWibMidnight,
   slotTime,
   wibDate,
@@ -78,5 +79,13 @@ describe('msUntilWibMidnight', () => {
     expect(msUntilWibMidnight(new Date('2026-11-27T16:59:00Z'))).toBe(60_000); // 23.59 WIB
     expect(msUntilWibMidnight(new Date('2026-11-27T17:00:00Z'))).toBe(24 * 60 * 60_000); // 00.00 WIB
     expect(msUntilWibMidnight(new Date('2026-11-27T05:00:00Z'))).toBe(12 * 60 * 60_000); // 12.00 WIB
+  });
+});
+
+describe('formatShortMoment', () => {
+  const now = new Date('2026-11-28T07:10:00+07:00');
+  it('shows only the clock for today and the day for other days', () => {
+    expect(formatShortMoment('2026-11-28T15:00:00+07:00', now)).toBe('15.00');
+    expect(formatShortMoment('2026-11-29T15:00:00+07:00', now)).toBe('Min, 29 Nov · 15.00');
   });
 });

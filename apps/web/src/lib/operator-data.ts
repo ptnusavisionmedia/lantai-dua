@@ -12,7 +12,7 @@ import { createServerSupabase } from './supabase/server';
 // lewat `reservation_contacts` (O7, desain 1C-2 §6.3).
 
 const OPERATOR_SELECT =
-  'id, code, status, starts_at, ends_at, note, cancel_reason, created_at, reservation_items(variant:product_variants(name, product:products(model_name, brand:brands(name), category:categories(hygiene_note))), unit:demo_units!reservation_items_unit_id_fkey(code, area:demo_areas(name)))';
+  'id, code, status, starts_at, ends_at, note, cancel_reason, created_at, reservation_items(variant:product_variants(name, product:products(model_name, brand:brands(name), category:categories(hygiene_note))), unit:demo_units!reservation_items_unit_id_fkey(id, code, area:demo_areas(name)), lost_unit:demo_units!reservation_items_lost_unit_id_fkey(code, service_until, area:demo_areas(name))), reservation_seats(area_id)';
 
 /** Batas kontak per panggilan `reservation_contacts`. */
 const CONTACT_BATCH = 200;
