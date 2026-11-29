@@ -193,7 +193,7 @@ describe('servis memindahkan reservasi', () => {
 
   it('never leaves a reservation holding a unit inside its service period when racing a booking', async () => {
     const solo = await unitCodeOf(unit.solo());
-    for (let round = 0; round < 5; round += 1) {
+    for (let round = 0; round < 10; round += 1) {
       const [booking, service] = await Promise.all([
         reserve('customer2', [f.vSolo], slotAt(D, '15.00')),
         unitSet('operator', solo, 'servicing', { until: new Date(slotAt(D, '16.00')) }),
