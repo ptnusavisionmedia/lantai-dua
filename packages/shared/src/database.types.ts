@@ -283,6 +283,61 @@ export type Database = {
           },
         ]
       }
+      demo_unit_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          new_status: Database["public"]["Enums"]["demo_unit_status"]
+          note: string | null
+          old_status: Database["public"]["Enums"]["demo_unit_status"]
+          service_until: string | null
+          unit_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_status: Database["public"]["Enums"]["demo_unit_status"]
+          note?: string | null
+          old_status: Database["public"]["Enums"]["demo_unit_status"]
+          service_until?: string | null
+          unit_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_status?: Database["public"]["Enums"]["demo_unit_status"]
+          note?: string | null
+          old_status?: Database["public"]["Enums"]["demo_unit_status"]
+          service_until?: string | null
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demo_unit_events_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "counted_demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_events_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_events_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "reservable_unit_list"
+            referencedColumns: ["unit_id"]
+          },
+        ]
+      }
       demo_unit_occupancy: {
         Row: {
           block_id: string | null
@@ -1188,8 +1243,18 @@ export type Database = {
         Returns: Database["public"]["Enums"]["app_role"]
       }
       default_reservation_area: { Args: never; Returns: string }
+      displace_unit_items: {
+        Args: { p_period: unknown; p_unit: string }
+        Returns: undefined
+      }
+      heal_unit_items: { Args: { p_unit: string }; Returns: undefined }
       is_owner: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
+      keep_reservation_without_lost: {
+        Args: { p_code: string }
+        Returns: undefined
+      }
+      lock_variant: { Args: { p_variant: string }; Returns: undefined }
       new_reservation_code: { Args: never; Returns: string }
       plan_reservation: {
         Args: { p_customer: string; p_period: unknown; p_variant_ids: string[] }
@@ -1262,6 +1327,7 @@ export type Database = {
         Args: { p_category_id: string }
         Returns: undefined
       }
+      staff_retry_lost_units: { Args: { p_code: string }; Returns: number }
       staff_set_reservation_status: {
         Args: {
           p_code: string
@@ -1269,6 +1335,33 @@ export type Database = {
           p_status: Database["public"]["Enums"]["reservation_status"]
         }
         Returns: undefined
+      }
+      staff_set_unit_status: {
+        Args: {
+          p_code: string
+          p_from?: Database["public"]["Enums"]["demo_unit_status"]
+          p_note?: string
+          p_status: Database["public"]["Enums"]["demo_unit_status"]
+          p_until?: string
+        }
+        Returns: {
+          kind: string
+          reservation_code: string
+          starts_at: string
+          unit_code: string
+        }[]
+      }
+      try_assign_lost_item: { Args: { p_item: string }; Returns: boolean }
+      unit_history: {
+        Args: { p_code: string }
+        Returns: {
+          actor_name: string
+          created_at: string
+          new_status: Database["public"]["Enums"]["demo_unit_status"]
+          note: string
+          old_status: Database["public"]["Enums"]["demo_unit_status"]
+          service_until: string
+        }[]
       }
       validate_spec_values: {
         Args: {

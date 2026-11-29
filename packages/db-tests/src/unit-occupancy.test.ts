@@ -180,13 +180,21 @@ describe('masa servis menutup unit', () => {
     expect(error?.message).toBe('until_past');
   });
 
-  it('fails a direct service change that collides with an active reservation (before R6)', async () => {
-    expect((await reserve('customer', [f.vSolo], slotAt(D, '11.00'))).error).toBeNull();
+  it('processes a direct service change instead of failing', async () => {
+    const r = await reserve('customer', [f.vSolo], slotAt(D, '11.00'));
+    expect(r.error).toBeNull();
     const { error } = await setUnitAsAdmin(unit.solo(), {
       status: 'servicing',
       service_until: slotAt(D, '12.00'),
     });
-    expect(error?.code).toBe('23P01');
+    expect(error).toBeNull();
+    // vSolo hanya punya satu unit, jadi itemnya belum dapat unit.
+    const { data } = await adminClient()
+      .from('reservation_items')
+      .select('unit_id, lost_unit_id, reservation:reservations!inner(code)')
+      .eq('reservation.code', r.code)
+      .single();
+    expect(data).toMatchObject({ unit_id: null, lost_unit_id: unit.solo() });
   });
 
   it('ends the block when the unit is available again, keeping its history', async () => {

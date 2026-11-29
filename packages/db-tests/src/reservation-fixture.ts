@@ -229,6 +229,61 @@ export async function setUnitAsAdmin(
   return { error: error ? { message: error.message, code: error.code } : null };
 }
 
+export type UnitChangeRow = {
+  kind: string;
+  reservation_code: string;
+  starts_at: string;
+  unit_code: string | null;
+};
+
+/** Memanggil `staff_set_unit_status` sebagai persona (atau tamu). */
+export async function unitSet(
+  who: Persona | 'anon',
+  code: string,
+  status: string,
+  opts: { until?: Date | null; note?: string; from?: string } = {},
+): Promise<{ data: UnitChangeRow[]; error: { message: string } | null }> {
+  const client = who === 'anon' ? anonClient() : clientFor(who);
+  const { data, error } = await client.rpc('staff_set_unit_status', {
+    p_code: code,
+    p_status: status,
+    p_until: opts.until ? opts.until.toISOString() : null,
+    p_note: opts.note ?? null,
+    p_from: opts.from ?? null,
+  });
+  return {
+    data: (data as UnitChangeRow[] | null) ?? [],
+    error: error ? { message: error.message } : null,
+  };
+}
+
+/** Item reservasi (admin), urut menurut varian. */
+export async function itemsOf(
+  code: string,
+): Promise<{ variant_id: string; unit_id: string | null; lost_unit_id: string | null }[]> {
+  const { data, error } = await adminClient()
+    .from('reservation_items')
+    .select('variant_id, unit_id, lost_unit_id, reservation:reservations!inner(code)')
+    .eq('reservation.code', code)
+    .order('variant_id');
+  if (error) throw new Error(`item ${code}: ${error.message}`);
+  return (data ?? []).map(({ variant_id, unit_id, lost_unit_id }) => ({
+    variant_id,
+    unit_id,
+    lost_unit_id,
+  }));
+}
+
+export async function unitCodeOf(unitId: string): Promise<string> {
+  const { data, error } = await adminClient()
+    .from('demo_units')
+    .select('code')
+    .eq('id', unitId)
+    .single();
+  if (error) throw new Error(`kode unit: ${error.message}`);
+  return data.code as string;
+}
+
 /** Memanggil `staff_set_reservation_status` sebagai persona (atau tamu). */
 export async function staffSet(
   who: Persona | 'anon',
