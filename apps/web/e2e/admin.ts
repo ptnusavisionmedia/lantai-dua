@@ -185,3 +185,114 @@ export function wibDateIn(days: number): string {
 export function startsAtOn(day: string, hhmm: string): string {
   return `${day}T${hhmm.replace('.', ':')}:00+07:00`;
 }
+
+// ── Unit demo (Fase 1C-3) ─────────────────────────────────────────────────────
+
+async function unitIdOf(code: string): Promise<string> {
+  const { data, error } = await adminClient()
+    .from('demo_units')
+    .select('id')
+    .eq('code', code)
+    .single();
+  if (error) throw new Error(`unit ${code}: ${error.message}`);
+  return (data as { id: string }).id;
+}
+
+/** Menghapus unit tes beserta item reservasi yang memakai atau kehilangan unit itu. */
+export async function deleteTestUnits(codes: string[]): Promise<void> {
+  const admin = adminClient();
+  const { data } = await admin.from('demo_units').select('id').in('code', codes);
+  const ids = (data ?? []).map((u) => u.id as string);
+  if (ids.length === 0) return;
+  await admin.from('reservation_items').delete().in('unit_id', ids);
+  await admin.from('reservation_items').delete().in('lost_unit_id', ids);
+  const { error } = await admin.from('demo_units').delete().in('id', ids);
+  if (error) throw new Error(`hapus unit tes: ${error.message}`);
+}
+
+/** Membuat unit tes untuk varian `sku` di Meja Kontrol. Sisa run sebelumnya dihapus dulu. */
+export async function createTestUnit(code: string, sku: string): Promise<string> {
+  await deleteTestUnits([code]);
+  const admin = adminClient();
+  const [variant, area] = await Promise.all([
+    admin.from('product_variants').select('id').eq('sku', sku).single(),
+    admin.from('demo_areas').select('id').eq('slug', 'meja-kontrol').single(),
+  ]);
+  if (variant.error || area.error) throw new Error(`unit tes ${code}: varian atau area tidak ada`);
+  const { data, error } = await admin
+    .from('demo_units')
+    .insert({ code, variant_id: variant.data.id, area_id: area.data.id, status: 'available' })
+    .select('id')
+    .single();
+  if (error) throw new Error(`unit tes ${code}: ${error.message}`);
+  return (data as { id: string }).id;
+}
+
+/** Mengubah status unit langsung lewat admin. Trigger R6 tetap berjalan. */
+export async function setUnitStatus(
+  code: string,
+  status: string,
+  serviceUntil: Date | null = null,
+): Promise<void> {
+  const { error } = await adminClient()
+    .from('demo_units')
+    .update({ status, service_until: serviceUntil ? serviceUntil.toISOString() : null })
+    .eq('code', code);
+  if (error) throw new Error(`status unit ${code}: ${error.message}`);
+}
+
+async function itemOf(reservationCode: string, sku: string) {
+  const { data, error } = await adminClient()
+    .from('reservation_items')
+    .select(
+      'id, unit:demo_units!reservation_items_unit_id_fkey(code), variant:product_variants!inner(sku), reservation:reservations!inner(code)',
+    )
+    .eq('reservation.code', reservationCode)
+    .eq('variant.sku', sku)
+    .single();
+  if (error) throw new Error(`item ${reservationCode} ${sku}: ${error.message}`);
+  return data as unknown as { id: string; unit: { code: string } | null };
+}
+
+/** Kode unit yang sedang dipegang item varian `sku` di reservasi itu, atau null. */
+export async function unitOfItem(reservationCode: string, sku: string): Promise<string | null> {
+  return (await itemOf(reservationCode, sku)).unit?.code ?? null;
+}
+
+/** Menyiapkan item yang belum dapat unit karena `unitCode` (logika R6 sendiri dites di database). */
+export async function markItemLost(
+  reservationCode: string,
+  sku: string,
+  unitCode: string,
+): Promise<void> {
+  const item = await itemOf(reservationCode, sku);
+  const { error } = await adminClient()
+    .from('reservation_items')
+    .update({ unit_id: null, lost_unit_id: await unitIdOf(unitCode) })
+    .eq('id', item.id);
+  if (error) throw new Error(`tandai item hilang: ${error.message}`);
+}
+
+/** Tanggal dan jam WIB untuk kolom formulir: `{ date: 'YYYY-MM-DD', time: 'HH:MM' }`. */
+export function wibFields(at: Date): { date: string; time: string } {
+  const local = new Date(at.getTime() + 7 * 60 * 60 * 1000).toISOString();
+  return { date: local.slice(0, 10), time: local.slice(11, 16) };
+}
+
+/** Jam buka toko hari ini (WIB) dalam menit sejak tengah malam, atau null kalau tutup. */
+export async function openMinutesToday(): Promise<{ opens: number; closes: number } | null> {
+  const today = wibDateIn(0);
+  const day = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const admin = adminClient();
+  const [hours, closure] = await Promise.all([
+    admin
+      .from('opening_hours')
+      .select('opens_at, closes_at')
+      .eq('isodow', day === 0 ? 7 : day)
+      .single(),
+    admin.from('store_closures').select('date').eq('date', today).maybeSingle(),
+  ]);
+  if (closure.data || !hours.data?.opens_at || !hours.data?.closes_at) return null;
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return { opens: mins(hours.data.opens_at), closes: mins(hours.data.closes_at) };
+}

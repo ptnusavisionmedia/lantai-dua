@@ -1,6 +1,8 @@
 import {
   formatMoment,
   formatSession,
+  hasLost,
+  isLive,
   reservationStatusLabel,
 } from '@lantai-dua/shared/reservation';
 import type { Metadata } from 'next';
@@ -8,6 +10,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StatusLine } from '@/components/catalog/status-line';
 import { CustomerContact, PrepList } from '@/components/operator/reservation-row';
+import { RetryLost } from '@/components/operator/retry-lost';
 import { StaffActions } from '@/components/operator/staff-actions';
 import { getOperatorReservation } from '@/lib/operator-data';
 import { getStoreInfo } from '@/lib/reservation-data';
@@ -63,8 +66,9 @@ export default async function OperatorReservationPage({ params }: Props) {
         </div>
         <div>
           <dt className="text-ink-muted">Yang disiapkan</dt>
-          <dd className="mt-1">
+          <dd className="mt-1 space-y-2">
             <PrepList r={r} />
+            {hasLost(r) && isLive(r, new Date(nowIso)) && <RetryLost code={r.code} />}
           </dd>
         </div>
         {r.note && (

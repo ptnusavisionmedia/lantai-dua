@@ -1,32 +1,55 @@
 import {
   formatDay,
   groupByHour,
+  lendWindow,
+  openingOn,
   slotTime,
   statusCounts,
+  unitState,
   wibDate,
 } from '@lantai-dua/shared/reservation';
 import type { Metadata } from 'next';
 import { DashboardTitle } from '@/components/dashboard-shell';
+import { AttentionList } from '@/components/operator/attention-list';
 import { CodeScanner } from '@/components/operator/code-scanner';
 import { CodeSearch } from '@/components/operator/code-search';
 import { LiveRefresh } from '@/components/operator/live-refresh';
 import { ReservationRow } from '@/components/operator/reservation-row';
-import { getOpeningToday, listTodayForOperator, listUnrecorded } from '@/lib/operator-data';
+import { needsServiceCheck, UnitBoard } from '@/components/operator/unit-board';
+import { publicEnv } from '@/lib/env';
+import {
+  getOpeningToday,
+  getOpeningWeek,
+  listBoardUnits,
+  listLostReservations,
+  listTodayForOperator,
+  listUnrecorded,
+} from '@/lib/operator-data';
 import { getStoreInfo } from '@/lib/reservation-data';
 
 export const metadata: Metadata = { title: 'Hari ini' };
 
-/** Hari ini untuk operator (desain 1C-2 §5.1): koreksi, ringkasan, dan linimasa per jam. */
+/**
+ * Hari ini untuk operator: Perlu perhatian dan papan unit (desain 1C-3 §5.2, §5.6), koreksi,
+ * ringkasan, dan linimasa per jam (desain 1C-2 §5.1).
+ */
 export default async function OperatorPage() {
   const now = new Date();
   const nowIso = now.toISOString();
   const today = wibDate(now);
-  const [info, hours, list, unrecorded] = await Promise.all([
+  const [info, hours, list, unrecorded, units, lost, week] = await Promise.all([
     getStoreInfo(),
     getOpeningToday(today),
     listTodayForOperator(today),
     listUnrecorded(today),
+    listBoardUnits(),
+    listLostReservations(),
+    getOpeningWeek(today),
   ]);
+  const window = lendWindow(openingOn(week, today), info.sessionMinutes, now);
+  const serviceCheck = units
+    .map((unit) => ({ unit, state: unitState(unit, list, window, now) }))
+    .filter(({ state }) => needsServiceCheck(state));
   const counts = statusCounts(list);
   const groups = groupByHour(list);
   const currentHour = `${slotTime(nowIso).slice(0, 2)}.00`;
@@ -40,6 +63,12 @@ export default async function OperatorPage() {
             {formatDay(nowIso)} ·{' '}
             {hours ? `buka ${hours.opens}–${hours.closes}` : 'Toko tutup hari ini'}
           </p>
+          <a
+            href="#unit"
+            className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
+          >
+            Papan unit
+          </a>
         </div>
         <LiveRefresh today={today} />
       </div>
@@ -47,6 +76,13 @@ export default async function OperatorPage() {
       <CodeSearch>
         <CodeScanner />
       </CodeSearch>
+
+      <AttentionList
+        lost={lost}
+        serviceCheck={serviceCheck}
+        nowIso={nowIso}
+        siteUrl={publicEnv().siteUrl}
+      />
 
       {unrecorded.length > 0 && (
         <section aria-labelledby="koreksi" className="space-y-3">
@@ -115,6 +151,8 @@ export default async function OperatorPage() {
           ))
         )}
       </section>
+
+      <UnitBoard units={units} today={list} window={window} nowIso={nowIso} />
     </div>
   );
 }

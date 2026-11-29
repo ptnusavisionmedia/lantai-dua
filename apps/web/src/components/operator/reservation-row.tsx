@@ -37,13 +37,23 @@ export function PrepList({ r }: { r: OperatorReservation }) {
   return (
     <div className="space-y-1">
       <ul className="grid gap-0.5 text-[15px] text-ink">
-        {r.items.map((i) => (
-          <li key={`${i.name}-${i.unitCode}`} className="[overflow-wrap:anywhere]">
-            {i.name}
-            {i.unitCode && <span className="font-mono text-sm"> ({i.unitCode})</span>}
-            {i.areaName && <span className="text-ink-muted"> · {i.areaName}</span>}
-          </li>
-        ))}
+        {r.items.map((i) =>
+          i.lost ? (
+            <li
+              key={`${i.name}-lost`}
+              className="font-medium [overflow-wrap:anywhere] text-warning"
+            >
+              <span aria-hidden="true">⚠ </span>
+              {i.name} · belum dapat unit ({i.lost.unitCode} diservis)
+            </li>
+          ) : (
+            <li key={`${i.name}-${i.unitCode}`} className="[overflow-wrap:anywhere]">
+              {i.name}
+              {i.unitCode && <span className="font-mono text-sm"> ({i.unitCode})</span>}
+              {i.areaName && <span className="text-ink-muted"> · {i.areaName}</span>}
+            </li>
+          ),
+        )}
       </ul>
       {r.hygieneNotes.map((n) => (
         <p key={n} className="text-sm text-warning">

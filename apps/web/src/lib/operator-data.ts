@@ -1,9 +1,15 @@
 import {
   addDays,
+  type BoardUnit,
+  type BoardUnitRow,
+  fromBoardUnitRow,
   fromOperatorRow,
+  fromUnitEventRow,
   isReservationCode,
+  type OpeningWeek,
   type OperatorReservation,
   type OperatorReservationRow,
+  type UnitEvent,
 } from '@lantai-dua/shared/reservation';
 import { cache } from 'react';
 import { createServerSupabase } from './supabase/server';
@@ -76,6 +82,126 @@ export const getOperatorReservation = cache(
     return r ?? null;
   },
 );
+
+// ── Unit demo (desain 1C-3 §5.1–§5.6) ─────────────────────────────────────────
+
+const UNIT_SELECT =
+  'id, code, status, service_until, status_changed_at, variant:product_variants(name, product:products(model_name, brand:brands(name))), area:demo_areas(id, name, is_reservable, capacity)';
+
+const UNIT_CODE = /^DM-[A-Z]-[0-9]{3}$/;
+
+/** Unit yang belum pensiun, urut menurut area lalu kode. */
+export const listBoardUnits = cache(async (): Promise<BoardUnit[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from('demo_units')
+    .select(UNIT_SELECT)
+    .neq('status', 'retired')
+    .order('code');
+  if (error) throw new Error(`Unit demo gagal dimuat: ${error.message}`);
+  return (data as unknown as BoardUnitRow[])
+    .map(fromBoardUnitRow)
+    .sort((a, b) => a.areaName.localeCompare(b.areaName, 'id') || a.code.localeCompare(b.code));
+});
+
+/** Satu unit (termasuk yang pensiun) untuk halaman unit; null kalau kodenya tidak ada. */
+export const getBoardUnit = cache(async (code: string): Promise<BoardUnit | null> => {
+  if (!UNIT_CODE.test(code)) return null;
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from('demo_units')
+    .select(UNIT_SELECT)
+    .eq('code', code)
+    .maybeSingle();
+  if (error) throw new Error(`Unit demo gagal dimuat: ${error.message}`);
+  return data ? fromBoardUnitRow(data as unknown as BoardUnitRow) : null;
+});
+
+/** Reservasi aktif yang sesinya belum berakhir, dari id reservasi itu, urut menurut jam mulai. */
+async function activeReservationsByIds(ids: string[]): Promise<OperatorReservation[]> {
+  if (ids.length === 0) return [];
+  const supabase = await createServerSupabase();
+  const rows: OperatorReservationRow[] = [];
+  for (let i = 0; i < ids.length; i += CONTACT_BATCH) {
+    const { data, error } = await supabase
+      .from('reservations')
+      .select(OPERATOR_SELECT)
+      .in('id', ids.slice(i, i + CONTACT_BATCH))
+      .in('status', ['scheduled', 'checked_in'])
+      .gt('ends_at', new Date().toISOString())
+      .order('starts_at');
+    if (error) throw new Error(`Reservasi gagal dimuat: ${error.message}`);
+    rows.push(...(data as unknown as OperatorReservationRow[]));
+  }
+  rows.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return withContacts(rows);
+}
+
+/** Reservasi aktif yang memakai unit itu atau kehilangan unit itu karena servis. */
+export const listUnitReservations = cache(
+  async (unitId: string): Promise<OperatorReservation[]> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase
+      .from('reservation_items')
+      .select('reservation_id')
+      .or(`unit_id.eq.${unitId},lost_unit_id.eq.${unitId}`);
+    if (error) throw new Error(`Reservasi unit gagal dimuat: ${error.message}`);
+    return activeReservationsByIds([...new Set(data.map((i) => i.reservation_id as string))]);
+  },
+);
+
+/** Reservasi aktif yang sesinya belum berakhir dan punya item belum dapat unit (desain §5.6). */
+export const listLostReservations = cache(async (): Promise<OperatorReservation[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from('reservation_items')
+    .select('reservation_id')
+    .is('unit_id', null)
+    .eq('is_active', true);
+  if (error) throw new Error(`Reservasi tanpa unit gagal dimuat: ${error.message}`);
+  return activeReservationsByIds([...new Set(data.map((i) => i.reservation_id as string))]);
+});
+
+/** 20 riwayat terakhir unit itu, dengan nama staf (`unit_history`). */
+export const getUnitHistory = cache(async (code: string): Promise<UnitEvent[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc('unit_history', { p_code: code });
+  if (error) throw new Error(`Riwayat unit gagal dimuat: ${error.message}`);
+  return data.map(fromUnitEventRow);
+});
+
+const clock = (t: string | null) => (t ? t.slice(0, 5).replace(':', '.') : null);
+
+/** Jam buka per hari dan tanggal libur 15 hari ke depan, untuk perkiraan servis bawaan. */
+export const getOpeningWeek = cache(async (today: string): Promise<OpeningWeek> => {
+  const supabase = await createServerSupabase();
+  const [hours, closures] = await Promise.all([
+    supabase.from('opening_hours').select('isodow, opens_at, closes_at'),
+    supabase
+      .from('store_closures')
+      .select('date')
+      .gte('date', today)
+      .lte('date', addDays(today, 15)),
+  ]);
+  if (hours.error) throw new Error(`Jam buka gagal dimuat: ${hours.error.message}`);
+  if (closures.error) throw new Error(`Hari libur gagal dimuat: ${closures.error.message}`);
+  const byIsoDow: OpeningWeek['byIsoDow'] = {
+    1: null,
+    2: null,
+    3: null,
+    4: null,
+    5: null,
+    6: null,
+    7: null,
+  };
+  for (const h of hours.data) {
+    const opens = clock(h.opens_at);
+    const closes = clock(h.closes_at);
+    byIsoDow[h.isodow as keyof OpeningWeek['byIsoDow']] =
+      opens && closes ? { opens, closes } : null;
+  }
+  return { byIsoDow, closures: closures.data.map((c) => c.date) };
+});
 
 /** Jam buka toko pada tanggal WIB itu ("10.00"), atau null kalau tutup atau libur. */
 export const getOpeningToday = cache(

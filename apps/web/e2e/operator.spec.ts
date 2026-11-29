@@ -1,14 +1,21 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   clearReservations,
+  createTestUnit,
+  deleteTestUnits,
+  markItemLost,
   minutesFromNow,
+  openMinutesToday,
   reservationStatus,
   reserveAs,
+  setUnitStatus,
   setWhatsapp,
   shiftReservation,
   startsAtOn,
+  unitOfItem,
   updateReservation,
   wibDateIn,
+  wibFields,
 } from './admin';
 import { login, variantLabelOf } from './data';
 
@@ -219,4 +226,179 @@ test('explains a blocked camera and keeps the code field usable', async ({ page 
   await page.getByLabel('Kode reservasi').fill(first);
   await page.getByRole('button', { name: 'Buka' }).click();
   await expect(page).toHaveURL(`/operator/reservasi/${first}`);
+});
+
+// ── Unit demo (Fase 1C-3, desain §5.1–§5.6) ───────────────────────────────────
+// Unit tes DM-E-001 dan DM-E-002 untuk DeathAdder V3 Pro · Black. Kodenya lebih kecil dari unit
+// data contoh, jadi reservasi baru varian itu mendapat DM-E-001 lebih dulu (rencana 1C-3 P6).
+
+test.describe('unit demo', () => {
+  const DAV3 = 'L2-RZR-DAV3PRO-BLK';
+  const U1 = 'DM-E-001';
+  const U2 = 'DM-E-002';
+  const unitRow = (page: Page, code: string) =>
+    page.locator('#unit li', { has: page.getByRole('link', { name: code, exact: true }) });
+
+  /** Toko buka sekarang dan masih buka minimal 60 menit lagi (jendela pinjam utuh). */
+  async function openLongEnough(): Promise<boolean> {
+    const hours = await openMinutesToday();
+    if (!hours) return false;
+    const { time } = wibFields(new Date());
+    const now = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+    return now >= hours.opens && now + 60 <= hours.closes;
+  }
+
+  test.beforeAll(async () => {
+    await clearReservations([CUSTOMER]);
+    await createTestUnit(U1, DAV3);
+    await createTestUnit(U2, DAV3);
+  });
+  test.beforeEach(async () => {
+    await clearReservations([CUSTOMER]);
+    await setUnitStatus(U1, 'available');
+    await setUnitStatus(U2, 'available');
+  });
+  test.afterAll(async () => {
+    await clearReservations([CUSTOMER]);
+    await deleteTestUnits([U1, U2]);
+  });
+
+  test('marks a unit as serviced and moves the reservation to another unit', async ({ page }) => {
+    const code = await make([DAV3], at(180));
+    expect(await unitOfItem(code, DAV3)).toBe(U1);
+    await asOperator(page, `/operator/unit/${U1}`);
+    await page.getByRole('radio', { name: 'Diservis' }).check();
+    const until = wibFields(minutesFromNow(240));
+    await page.getByLabel('Tanggal').fill(until.date);
+    await page.getByLabel('Jam').fill(until.time);
+    await page.getByLabel('Catatan (opsional)').fill('Klik kiri dobel');
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(
+      page.getByText(`1 reservasi dipindah ke unit lain: ${code} (${U2}).`, { exact: false }),
+    ).toBeVisible();
+    expect(await unitOfItem(code, DAV3)).toBe(U2);
+    await expect(page.getByText('Klik kiri dobel')).toBeVisible();
+  });
+
+  test('shows a reservation without a unit under Perlu perhatian and heals it', async ({
+    page,
+  }) => {
+    const code = await make([DAV3, HEADSET], at(180));
+    await markItemLost(code, DAV3, U2);
+    await setUnitStatus(U2, 'servicing', minutesFromNow(180));
+    await asOperator(page);
+    const attention = page.getByRole('region', { name: /Perlu perhatian/ });
+    await expect(attention.getByText('Reservasi belum dapat unit (1)')).toBeVisible();
+    const row = attention.locator('li', { hasText: code });
+    await expect(row.getByText(`belum dapat unit (${U2} diservis)`)).toBeVisible();
+    await expect(row.getByRole('link', { name: '0812-3450-0001' })).toHaveAttribute(
+      'href',
+      /^https:\/\/wa\.me\/6281234500001\?text=/,
+    );
+    await expect(unitRow(page, U2).getByText(/^Diservis sampai /)).toBeVisible();
+
+    await page.goto(`/operator/unit/${U2}`);
+    await page.getByRole('radio', { name: 'Tersedia' }).check();
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText(`1 reservasi dapat unitnya lagi: ${code}.`)).toBeVisible();
+    expect(await unitOfItem(code, DAV3)).toBe(U2);
+  });
+
+  test('lends a safe unit to a walk-in and takes it back', async ({ page }) => {
+    test.skip(!(await openLongEnough()), 'Toko tutup atau hampir tutup.');
+    await asOperator(page);
+    const row = unitRow(page, U1);
+    await expect(row.getByText('Tersedia · aman dipinjamkan')).toBeVisible();
+    await row.getByRole('button', { name: 'Pinjamkan' }).click();
+    await expect(row.getByText(/^Dipakai walk-in sejak /)).toBeVisible();
+    await row.getByRole('button', { name: 'Selesai dipakai' }).click();
+    await expect(row.getByText('Tersedia · aman dipinjamkan')).toBeVisible();
+  });
+
+  test('does not offer Pinjamkan for a unit booked in the lending window', async ({ page }) => {
+    test.skip(!(await openLongEnough()), 'Toko tutup atau hampir tutup.');
+    const code = await make([DAV3], at(10));
+    expect(await unitOfItem(code, DAV3)).toBe(U1);
+    await asOperator(page);
+    const row = unitRow(page, U1);
+    await expect(row.getByText(/^Tersedia · dipesan /)).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Pinjamkan' })).toHaveCount(0);
+  });
+
+  test('shows a checked-in unit as in session', async ({ page }) => {
+    const code = await make([DAV3], at(-5));
+    await updateReservation(code, { status: 'checked_in' });
+    await asOperator(page);
+    await expect(unitRow(page, U1).getByText(`Dipakai sesi ${code}`)).toBeVisible();
+  });
+
+  test('updates the board in another tab without reloading', async ({ page }) => {
+    await asOperator(page);
+    await expect(page.getByText('Langsung', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await setUnitStatus(U1, 'in_use');
+    await expect(unitRow(page, U1).getByText(/^Dipakai walk-in sejak /)).toBeVisible({
+      timeout: 10_000,
+    });
+  });
+
+  test('refuses a quick action from a stale board', async ({ page }) => {
+    test.skip(!(await openLongEnough()), 'Toko tutup atau hampir tutup.');
+    // Tanpa realtime, papan di tab ini tidak tahu unitnya baru saja diservis.
+    await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+      ws.close();
+    });
+    await asOperator(page);
+    const row = unitRow(page, U1);
+    await expect(row.getByRole('button', { name: 'Pinjamkan' })).toBeVisible();
+    await setUnitStatus(U1, 'servicing', minutesFromNow(120));
+    await row.getByRole('button', { name: 'Pinjamkan' }).click();
+    await expect(
+      page.getByText('Status unit ini baru saja berubah. Data sudah dimuat ulang.'),
+    ).toBeVisible();
+    await expect(row.getByText(/^Diservis sampai /)).toBeVisible();
+  });
+
+  test('lists units that need a service check', async ({ page }) => {
+    await setUnitStatus(U2, 'servicing', null);
+    await asOperator(page);
+    const attention = page.getByRole('region', { name: /Perlu perhatian/ });
+    const row = attention.locator('li', { hasText: U2 });
+    await expect(row.getByText('Diservis · belum ada perkiraan')).toBeVisible();
+    await expect(row.getByRole('link', { name: 'Perpanjang' })).toHaveAttribute(
+      'href',
+      `/operator/unit/${U2}`,
+    );
+  });
+
+  test('rejects a bad estimate with a message', async ({ page }) => {
+    await asOperator(page, `/operator/unit/${U1}`);
+    await page.getByRole('radio', { name: 'Diservis' }).check();
+    const past = wibFields(minutesFromNow(-24 * 60));
+    await page.getByLabel('Tanggal').fill(past.date);
+    await page.getByLabel('Jam').fill(past.time);
+    await page.getByRole('button', { name: 'Simpan' }).click();
+    await expect(page.getByText('Perkiraan selesai harus setelah sekarang.')).toBeVisible();
+  });
+
+  test('returns 404 for an unknown unit and keeps customers out', async ({ page }) => {
+    await asOperator(page, '/operator/unit/DM-Z-999');
+    await expect(page.getByRole('heading', { name: 'Unit demo tidak ditemukan' })).toBeVisible();
+    await page.context().clearCookies();
+    await login(page, CUSTOMER);
+    await expect(page).toHaveURL('/akun', { timeout: 15_000 });
+    await page.goto(`/operator/unit/${U1}`);
+    await expect(page).toHaveURL('/akun');
+  });
+
+  test('fits 360 px without horizontal scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await asOperator(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+    await page.goto(`/operator/unit/${U1}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+  });
 });

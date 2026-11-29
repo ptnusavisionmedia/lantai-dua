@@ -19,8 +19,9 @@ const REFRESH_DELAY_MS = 1000;
 const TICK_MS = 5000;
 
 /**
- * Pembaruan langsung Hari ini (desain 1C-2 §5.6). Berlangganan perubahan tabel `reservations`
- * (RLS tetap berlaku), lalu memuat ulang data dari server setelah jeda singkat. Data juga dimuat
+ * Pembaruan langsung Hari ini (desain 1C-2 §5.6, 1C-3 §5.9). Berlangganan perubahan tabel
+ * `reservations`, `reservation_items`, dan `demo_units` (RLS tetap berlaku), lalu memuat ulang data
+ * dari server setelah jeda singkat. Data juga dimuat
  * ulang saat tab kembali aktif, saat koneksi tersambung lagi, dan tepat setelah tengah malam WIB,
  * supaya layar yang dibiarkan menyala semalaman berganti ke hari baru.
  */
@@ -73,6 +74,14 @@ export function LiveRefresh({ today }: { today: string }) {
           fresh += 1;
         }
         refreshSoon();
+      })
+      // Status unit dan pemindahan item karena servis tidak mengubah baris `reservations`
+      // (desain 1C-3 §5.9).
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'demo_units' }, () => {
+        if (active) refreshSoon();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservation_items' }, () => {
+        if (active) refreshSoon();
       });
 
     // Realtime harus memakai token sesi operator. Tanpa itu koneksinya dianggap tamu, dan RLS
