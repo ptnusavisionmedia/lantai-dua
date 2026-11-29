@@ -296,3 +296,62 @@ export async function openMinutesToday(): Promise<{ opens: number; closes: numbe
   const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   return { opens: mins(hours.data.opens_at), closes: mins(hours.data.closes_at) };
 }
+
+/**
+ * Riwayat panjang untuk unit tes: `count` reservasi lama yang sudah dibatalkan, masing-masing dengan
+ * satu item nonaktif pada unit itu. Dipakai untuk memastikan daftar reservasi unit tidak terpotong
+ * batas 1000 baris PostgREST (temuan review I3).
+ */
+export async function addUnitHistory(
+  email: string,
+  unitCode: string,
+  sku: string,
+  count: number,
+): Promise<void> {
+  const admin = adminClient();
+  const [customer] = await userIds(admin, [email]);
+  if (!customer) throw new Error(`akun ${email} tidak ada`);
+  const unit = await unitIdOf(unitCode);
+  const { data: variant, error: vError } = await admin
+    .from('product_variants')
+    .select('id')
+    .eq('sku', sku)
+    .single();
+  if (vError) throw new Error(`varian ${sku}: ${vError.message}`);
+
+  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+  const code = () =>
+    `L2D-${Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')}`;
+  const day = 24 * 60 * 60 * 1000;
+  const rows = Array.from({ length: count }, (_, i) => {
+    const starts = new Date(Date.now() - (i + 2) * day);
+    return {
+      code: code(),
+      customer_id: customer,
+      starts_at: starts.toISOString(),
+      ends_at: new Date(starts.getTime() + 30 * 60_000).toISOString(),
+      status: 'cancelled',
+      cancelled_at: starts.toISOString(),
+      // Dibuat jauh di masa lalu, supaya batas 10 reservasi per 24 jam tidak ikut terhitung.
+      created_at: new Date(starts.getTime() - day).toISOString(),
+    };
+  });
+  const { data: inserted, error } = await admin
+    .from('reservations')
+    .insert(rows)
+    .select('id, starts_at, ends_at');
+  if (error) throw new Error(`riwayat reservasi: ${error.message}`);
+  const items = (inserted as { id: string; starts_at: string; ends_at: string }[]).map((r) => ({
+    reservation_id: r.id,
+    variant_id: variant.id,
+    unit_id: unit,
+    period: `[${r.starts_at},${r.ends_at})`,
+    is_active: false,
+  }));
+  for (let i = 0; i < items.length; i += 500) {
+    const { error: itemError } = await admin
+      .from('reservation_items')
+      .insert(items.slice(i, i + 500));
+    if (itemError) throw new Error(`riwayat item: ${itemError.message}`);
+  }
+}

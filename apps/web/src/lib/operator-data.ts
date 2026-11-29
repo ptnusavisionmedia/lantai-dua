@@ -144,7 +144,9 @@ export const listUnitReservations = cache(
     const { data, error } = await supabase
       .from('reservation_items')
       .select('reservation_id')
-      .or(`unit_id.eq.${unitId},lost_unit_id.eq.${unitId}`);
+      .or(`unit_id.eq.${unitId},lost_unit_id.eq.${unitId}`)
+      // Hanya item aktif: riwayat lama bisa melewati batas 1000 baris PostgREST (review I3).
+      .eq('is_active', true);
     if (error) throw new Error(`Reservasi unit gagal dimuat: ${error.message}`);
     return activeReservationsByIds([...new Set(data.map((i) => i.reservation_id as string))]);
   },

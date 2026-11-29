@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  addUnitHistory,
   clearReservations,
   createTestUnit,
   deleteTestUnits,
@@ -388,6 +389,35 @@ test.describe('unit demo', () => {
     await expect(page).toHaveURL('/akun', { timeout: 15_000 });
     await page.goto(`/operator/unit/${U1}`);
     await expect(page).toHaveURL('/akun');
+  });
+
+  test('reloads the board when the lending window moves (review I1)', async ({ page }) => {
+    test.skip(!(await openLongEnough()), 'Toko tutup atau hampir tutup.');
+    // Tanpa realtime, satu-satunya yang memuat ulang papan adalah jadwal waktu.
+    await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+      ws.close();
+    });
+    await asOperator(page);
+    await page.clock.install();
+    await page.goto('/operator');
+    await expect(page.getByRole('heading', { name: 'Unit demo' })).toBeVisible();
+    const reload = page.waitForRequest(
+      (r) => new URL(r.url()).pathname === '/operator' && r.headers().rsc === '1',
+      { timeout: 15_000 },
+    );
+    await page.clock.fastForward('31:00');
+    await reload;
+  });
+
+  test('lists current reservations of a unit with a long history (review I3)', async ({ page }) => {
+    test.setTimeout(90_000);
+    // Lebih dari batas 1000 baris PostgREST, lalu reservasi yang masih aktif dibuat paling akhir.
+    await addUnitHistory(CUSTOMER, U1, DAV3, 1005);
+    const code = await make([DAV3], at(180));
+    expect(await unitOfItem(code, DAV3)).toBe(U1);
+    await asOperator(page, `/operator/unit/${U1}`);
+    const list = page.getByRole('region', { name: 'Reservasi unit ini' });
+    await expect(list.getByRole('link', { name: code })).toBeVisible();
   });
 
   test('fits 360 px without horizontal scroll', async ({ page }) => {

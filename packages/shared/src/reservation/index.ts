@@ -49,6 +49,7 @@ export {
   lendWindow,
   lostNoticeText,
   lostWhatsappText,
+  nextBoardChangeAt,
   openingOn,
   SERVICE_MAX_DAYS,
   seatsBooked,

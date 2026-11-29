@@ -128,6 +128,40 @@ export function unitStateText(s: UnitState, now: Date): string {
   }
 }
 
+/**
+ * Kapan keadaan papan bisa berubah hanya karena waktu berjalan: batas slot berikutnya (jendela
+ * pinjam bergeser), jam buka atau tutup, perkiraan servis yang akan lewat, atau sesi Check-in yang
+ * akan berakhir. Null kalau tidak ada lagi yang berubah hari ini (review I1).
+ */
+export function nextBoardChangeAt(
+  units: BoardUnit[],
+  today: OperatorReservation[],
+  opening: OpeningDay,
+  sessionMinutes: number,
+  now: Date,
+): Date | null {
+  const t = now.getTime();
+  const due: number[] = [];
+  if (opening) {
+    const date = wibDate(now);
+    const opens = wibTime(date, opening.opens).getTime();
+    const closes = wibTime(date, opening.closes).getTime();
+    const len = sessionMinutes * MINUTE;
+    if (t < opens) due.push(opens);
+    else if (t < closes)
+      due.push(Math.min(opens + (Math.floor((t - opens) / len) + 1) * len, closes));
+  }
+  for (const u of units) {
+    const until = u.serviceUntil ? Date.parse(u.serviceUntil) : Number.NaN;
+    if (u.status === 'servicing' && until > t) due.push(until);
+  }
+  for (const r of today) {
+    const ends = Date.parse(r.endsAt);
+    if (r.status === 'checked_in' && ends > t) due.push(ends);
+  }
+  return due.length > 0 ? new Date(Math.min(...due)) : null;
+}
+
 /** Jumlah reservasi aktif yang memegang kursi di area itu, di slot sekarang dan berikutnya. */
 export function seatsBooked(
   areaId: string,

@@ -2,6 +2,7 @@ import {
   formatDay,
   groupByHour,
   lendWindow,
+  nextBoardChangeAt,
   openingOn,
   slotTime,
   statusCounts,
@@ -70,7 +71,18 @@ export default async function OperatorPage() {
             Papan unit
           </a>
         </div>
-        <LiveRefresh today={today} />
+        <LiveRefresh
+          today={today}
+          nextChangeAt={
+            nextBoardChangeAt(
+              units,
+              list,
+              openingOn(week, today),
+              info.sessionMinutes,
+              now,
+            )?.toISOString() ?? null
+          }
+        />
       </div>
 
       <CodeSearch>

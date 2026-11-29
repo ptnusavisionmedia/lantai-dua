@@ -8,6 +8,7 @@ import {
   lendWindow,
   lostNoticeText,
   lostWhatsappText,
+  nextBoardChangeAt,
   openingOn,
   SERVICE_MAX_DAYS,
   seatsBooked,
@@ -344,5 +345,60 @@ describe('teks', () => {
     ['aneh', 'Gagal menyimpan. Coba lagi sebentar.'],
   ])('maps keep error %s', (code, text) => {
     expect(keepErrorText(code)).toBe(text);
+  });
+});
+
+describe('nextBoardChangeAt (review I1)', () => {
+  const unit = makeBoardUnit({ id: 'u1' });
+  const session = (start: string, end: string) =>
+    makeOperatorReservation({ status: 'checked_in', startsAt: iso(start), endsAt: iso(end) });
+  const next = (
+    now: Date,
+    opts: {
+      units?: ReturnType<typeof makeBoardUnit>[];
+      today?: ReturnType<typeof session>[];
+      day?: typeof SAT;
+    } = {},
+  ) =>
+    nextBoardChangeAt(
+      opts.units ?? [unit],
+      opts.today ?? [],
+      'day' in opts ? (opts.day ?? null) : SAT,
+      30,
+      now,
+    );
+
+  it('is the next slot boundary while the store is open', () => {
+    expect(next(at('14.10'))).toEqual(at('14.30'));
+    expect(next(at('14.30'))).toEqual(at('15.00'));
+  });
+
+  it('is the opening time before the store opens, and closing time in the last slot', () => {
+    expect(next(at('09.00'))).toEqual(at('10.00'));
+    expect(next(at('20.40'))).toEqual(at('21.00'));
+  });
+
+  it('is null after closing and on a closed day, unless something else is due', () => {
+    expect(next(at('21.30'))).toBeNull();
+    expect(next(at('14.10'), { day: null })).toBeNull();
+    expect(
+      next(at('21.30'), { units: [{ ...unit, status: 'servicing', serviceUntil: iso('22.00') }] }),
+    ).toEqual(at('22.00'));
+  });
+
+  it('comes earlier when a service estimate or a checked-in session ends first', () => {
+    expect(
+      next(at('14.10'), { units: [{ ...unit, status: 'servicing', serviceUntil: iso('14.20') }] }),
+    ).toEqual(at('14.20'));
+    expect(next(at('14.10'), { today: [session('14.00', '14.25')] })).toEqual(at('14.25'));
+  });
+
+  it('ignores estimates and sessions already in the past', () => {
+    expect(
+      next(at('14.10'), {
+        units: [{ ...unit, status: 'servicing', serviceUntil: iso('13.00') }],
+        today: [session('13.00', '13.30')],
+      }),
+    ).toEqual(at('14.30'));
   });
 });

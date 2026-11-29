@@ -25,7 +25,14 @@ const TICK_MS = 5000;
  * ulang saat tab kembali aktif, saat koneksi tersambung lagi, dan tepat setelah tengah malam WIB,
  * supaya layar yang dibiarkan menyala semalaman berganti ke hari baru.
  */
-export function LiveRefresh({ today }: { today: string }) {
+export function LiveRefresh({
+  today,
+  nextChangeAt = null,
+}: {
+  today: string;
+  /** Kapan papan unit perlu dimuat ulang karena waktu (`nextBoardChangeAt`). */
+  nextChangeAt?: string | null;
+}) {
   const router = useRouter();
   const [state, setState] = useState<LiveState>('reconnecting');
   const [announcement, setAnnouncement] = useState('');
@@ -129,6 +136,15 @@ export function LiveRefresh({ today }: { today: string }) {
       void supabase.removeChannel(channel);
     };
   }, [router]);
+
+  // Keadaan papan unit yang berubah karena waktu (jendela pinjam, perkiraan servis, sesi berakhir)
+  // dimuat ulang tepat saat waktunya, walaupun tidak ada perubahan di database (review I1).
+  useEffect(() => {
+    if (!nextChangeAt) return;
+    const delay = Math.max(0, Date.parse(nextChangeAt) - Date.now()) + 1000;
+    const timer = window.setTimeout(() => router.refresh(), delay);
+    return () => window.clearTimeout(timer);
+  }, [nextChangeAt, router]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">

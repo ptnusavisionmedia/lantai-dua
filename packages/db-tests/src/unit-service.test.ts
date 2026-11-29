@@ -268,6 +268,27 @@ describe('pemulihan', () => {
     expect(await unitOf(code)).toBe(otherDuo(first));
   });
 
+  it('never deadlocks when Cari unit lagi races the service ending (review I2)', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const code = await made('customer', [f.vDuo], '11.00');
+      await made('customer2', [f.vDuo], '11.00');
+      const unitCode = await unitCodeOf(await unitOf(code));
+      await unitSet('operator', unitCode, 'servicing', { until: new Date(slotAt(D, '12.00')) });
+      // Beberapa operator menekan Cari unit lagi, sementara satu operator menandai unitnya Tersedia.
+      const results = await Promise.all([
+        ...Array.from({ length: 4 }, () =>
+          clientFor('operator').rpc('staff_retry_lost_units', { p_code: code }),
+        ),
+        unitSet('owner', unitCode, 'available'),
+      ]);
+      const errors = results.map((r) => r.error?.message).filter(Boolean);
+      expect(errors).toEqual([]);
+      await deleteReservationsOf(people());
+      await setUnitAsAdmin(unit.duo1(), { status: 'available', service_until: null });
+      await setUnitAsAdmin(unit.duo2(), { status: 'in_use', service_until: null });
+    }
+  });
+
   it('refuses retry for customers and unknown codes', async () => {
     const code = await made('customer', [f.vDuo], '11.00');
     expect(
