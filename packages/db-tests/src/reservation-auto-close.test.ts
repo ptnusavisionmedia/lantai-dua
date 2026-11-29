@@ -123,7 +123,11 @@ it('runs every 15 minutes and publishes reservations for realtime', async () => 
   const { data, error } = await adminClient().rpc('reservation_ops_check');
   expect(error).toBeNull();
   expect(data).toEqual([
-    { job_schedule: '*/15 * * * *', job_active: true, realtime_published: true },
+    expect.objectContaining({
+      job_schedule: '*/15 * * * *',
+      job_active: true,
+      realtime_published: true,
+    }),
   ]);
 });
 

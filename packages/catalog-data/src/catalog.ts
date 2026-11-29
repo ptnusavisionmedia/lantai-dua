@@ -157,7 +157,10 @@ const products: SeedProduct[] = [
         sortOrder: 3,
       },
     ],
-    demoUnits: [{ code: 'DM-K-001', variantSku: 'L2-PRS-ESS75HE-SBK', status: 'available' }],
+    demoUnits: [
+      { code: 'DM-K-001', variantSku: 'L2-PRS-ESS75HE-SBK', status: 'available' },
+      { code: 'DM-K-005', variantSku: 'L2-PRS-ESS75HE-SBK', status: 'available' },
+    ],
   },
   {
     slug: 'royal-kludge-m75',
@@ -205,6 +208,7 @@ const products: SeedProduct[] = [
     demoUnits: [
       { code: 'DM-K-002', variantSku: 'L2-RKG-M75-BLK-VIR', status: 'available' },
       { code: 'DM-K-003', variantSku: 'L2-RKG-M75-BLU-FSV', status: 'servicing' },
+      { code: 'DM-K-006', variantSku: 'L2-RKG-M75-BLU-FSV', status: 'available' },
     ],
   },
   {
@@ -239,7 +243,10 @@ const products: SeedProduct[] = [
         sortOrder: 1,
       },
     ],
-    demoUnits: [{ code: 'DM-H-001', variantSku: 'L2-DBE-GS1XPRO-STD', status: 'available' }],
+    demoUnits: [
+      { code: 'DM-H-001', variantSku: 'L2-DBE-GS1XPRO-STD', status: 'available' },
+      { code: 'DM-H-003', variantSku: 'L2-DBE-GS1XPRO-STD', status: 'available' },
+    ],
   },
   {
     slug: 'hyperx-cloud-ii',
@@ -377,7 +384,10 @@ const products: SeedProduct[] = [
         sortOrder: 3,
       },
     ],
-    demoUnits: [{ code: 'DM-M-003', variantSku: 'L2-LOG-GPXS2-WHT', status: 'in_use' }],
+    demoUnits: [
+      { code: 'DM-M-003', variantSku: 'L2-LOG-GPXS2-WHT', status: 'in_use' },
+      { code: 'DM-M-005', variantSku: 'L2-LOG-GPXS2-WHT', status: 'available' },
+    ],
   },
   {
     slug: 'razer-deathadder-v3-pro',
@@ -417,7 +427,10 @@ const products: SeedProduct[] = [
         sortOrder: 2,
       },
     ],
-    demoUnits: [{ code: 'DM-M-004', variantSku: 'L2-RZR-DAV3PRO-BLK', status: 'available' }],
+    demoUnits: [
+      { code: 'DM-M-004', variantSku: 'L2-RZR-DAV3PRO-BLK', status: 'available' },
+      { code: 'DM-M-006', variantSku: 'L2-RZR-DAV3PRO-BLK', status: 'available' },
+    ],
   },
   {
     slug: 'keychron-k8-pro',

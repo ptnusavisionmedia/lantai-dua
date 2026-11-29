@@ -1264,6 +1264,7 @@ export type Database = {
           reason_variant_id: string
         }[]
       }
+      release_walk_in_units: { Args: never; Returns: number }
       reservable_units: {
         Args: never
         Returns: {
@@ -1304,9 +1305,13 @@ export type Database = {
       reservation_ops_check: {
         Args: never
         Returns: {
+          items_published: boolean
           job_active: boolean
           job_schedule: string
           realtime_published: boolean
+          units_published: boolean
+          walk_in_job_active: boolean
+          walk_in_job_schedule: string
         }[]
       }
       reservation_slots: {
@@ -1371,6 +1376,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      walk_in_release_at: { Args: { p_lent_at: string }; Returns: string }
     }
     Enums: {
       app_role: "customer" | "operator" | "owner"

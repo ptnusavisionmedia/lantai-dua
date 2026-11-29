@@ -211,6 +211,27 @@ describe('catalog seed: identity', () => {
     }
   });
 
+  it('has 15 demo units with a second unit for five variants (desain 1C-3 §6.6)', () => {
+    expect(units).toHaveLength(15);
+    const perVariant = new Map<string, number>();
+    for (const u of units) perVariant.set(u.variantSku, (perVariant.get(u.variantSku) ?? 0) + 1);
+    expect(
+      [...perVariant.entries()]
+        .filter(([, n]) => n === 2)
+        .map(([sku]) => sku)
+        .sort(),
+    ).toEqual([
+      'L2-DBE-GS1XPRO-STD',
+      'L2-LOG-GPXS2-WHT',
+      'L2-PRS-ESS75HE-SBK',
+      'L2-RKG-M75-BLU-FSV',
+      'L2-RZR-DAV3PRO-BLK',
+    ]);
+    // reservation.spec.ts memakai Ignix F1 dan HyperX Cloud II sebagai varian satu unit.
+    expect(perVariant.get('L2-VTX-IGNIXF1-WHT')).toBe(1);
+    expect(perVariant.get('L2-HPX-CLOUD2-BRD')).toBe(1);
+  });
+
   it('keeps pads and deskmats without demo units', () => {
     for (const p of products.filter((p) => PADS.includes(p.categorySlug))) {
       expect(p.demoUnits, p.slug).toEqual([]);
