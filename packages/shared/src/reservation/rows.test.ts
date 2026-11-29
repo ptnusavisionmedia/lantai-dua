@@ -24,6 +24,7 @@ describe('rows', () => {
         area_name: 'Meja Kontrol',
         assignable_units: 1,
         servicing_units: 0,
+        servicing_until: null as unknown as string,
       }),
     ).toEqual({
       id: 'v1',

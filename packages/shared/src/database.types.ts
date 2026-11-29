@@ -228,13 +228,130 @@ export type Database = {
         }
         Relationships: []
       }
+      demo_unit_blocks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_current: boolean
+          kind: string
+          period: unknown
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_current?: boolean
+          kind: string
+          period: unknown
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_current?: boolean
+          kind?: string
+          period?: unknown
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demo_unit_blocks_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "counted_demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_blocks_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_blocks_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "reservable_unit_list"
+            referencedColumns: ["unit_id"]
+          },
+        ]
+      }
+      demo_unit_occupancy: {
+        Row: {
+          block_id: string | null
+          id: string
+          item_id: string | null
+          period: unknown
+          unit_id: string
+        }
+        Insert: {
+          block_id?: string | null
+          id?: string
+          item_id?: string | null
+          period: unknown
+          unit_id: string
+        }
+        Update: {
+          block_id?: string | null
+          id?: string
+          item_id?: string | null
+          period?: unknown
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demo_unit_occupancy_block_id_fkey"
+            columns: ["block_id"]
+            isOneToOne: true
+            referencedRelation: "demo_unit_blocks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_occupancy_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "reservation_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_occupancy_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "counted_demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_occupancy_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_unit_occupancy_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "reservable_unit_list"
+            referencedColumns: ["unit_id"]
+          },
+        ]
+      }
       demo_units: {
         Row: {
           area_id: string
           code: string
           created_at: string
           id: string
+          service_until: string | null
           status: Database["public"]["Enums"]["demo_unit_status"]
+          status_changed_at: string
           updated_at: string
           variant_id: string
         }
@@ -243,7 +360,9 @@ export type Database = {
           code: string
           created_at?: string
           id?: string
+          service_until?: string | null
           status?: Database["public"]["Enums"]["demo_unit_status"]
+          status_changed_at?: string
           updated_at?: string
           variant_id: string
         }
@@ -252,7 +371,9 @@ export type Database = {
           code?: string
           created_at?: string
           id?: string
+          service_until?: string | null
           status?: Database["public"]["Enums"]["demo_unit_status"]
+          status_changed_at?: string
           updated_at?: string
           variant_id?: string
         }
@@ -531,28 +652,52 @@ export type Database = {
         Row: {
           id: string
           is_active: boolean
+          lost_unit_id: string | null
           period: unknown
           reservation_id: string
-          unit_id: string
+          unit_id: string | null
           variant_id: string
         }
         Insert: {
           id?: string
           is_active?: boolean
+          lost_unit_id?: string | null
           period: unknown
           reservation_id: string
-          unit_id: string
+          unit_id?: string | null
           variant_id: string
         }
         Update: {
           id?: string
           is_active?: boolean
+          lost_unit_id?: string | null
           period?: unknown
           reservation_id?: string
-          unit_id?: string
+          unit_id?: string | null
           variant_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "reservation_items_lost_unit_id_fkey"
+            columns: ["lost_unit_id"]
+            isOneToOne: false
+            referencedRelation: "counted_demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_items_lost_unit_id_fkey"
+            columns: ["lost_unit_id"]
+            isOneToOne: false
+            referencedRelation: "demo_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_items_lost_unit_id_fkey"
+            columns: ["lost_unit_id"]
+            isOneToOne: false
+            referencedRelation: "reservable_unit_list"
+            referencedColumns: ["unit_id"]
+          },
           {
             foreignKeyName: "reservation_items_reservation_id_fkey"
             columns: ["reservation_id"]
@@ -960,6 +1105,7 @@ export type Database = {
         Row: {
           area_id: string | null
           code: string | null
+          service_until: string | null
           status: Database["public"]["Enums"]["demo_unit_status"] | null
           unit_id: string | null
           variant_id: string | null
@@ -1076,6 +1222,7 @@ export type Database = {
           model_name: string
           product_slug: string
           servicing_units: number
+          servicing_until: string
           sku: string
           variant_id: string
           variant_name: string

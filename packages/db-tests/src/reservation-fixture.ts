@@ -177,6 +177,7 @@ export async function deleteReservationFixture(
   f: ReservationFixture,
 ): Promise<void> {
   await admin.from('reservation_items').delete().in('unit_id', f.unitIds);
+  await admin.from('reservation_items').delete().in('lost_unit_id', f.unitIds);
   await admin.from('demo_units').delete().in('id', f.unitIds);
   await admin.from('demo_areas').delete().in('id', [f.areaA, f.areaB]);
   await deleteCatalogFixture(admin, f.prefix);
@@ -214,6 +215,18 @@ export async function setStatusAsAdmin(
     .update({ status, ...extra })
     .eq('code', code);
   if (error) throw new Error(`ubah status ${code}: ${error.message}`);
+}
+
+/**
+ * Mengubah status atau perkiraan servis unit langsung lewat admin, seperti perubahan oleh pemilik
+ * di tabel. Trigger `demo_units` tetap berjalan.
+ */
+export async function setUnitAsAdmin(
+  unitId: string,
+  patch: { status?: string; service_until?: string | null },
+): Promise<{ error: { message: string; code?: string } | null }> {
+  const { error } = await adminClient().from('demo_units').update(patch).eq('id', unitId);
+  return { error: error ? { message: error.message, code: error.code } : null };
 }
 
 /** Memanggil `staff_set_reservation_status` sebagai persona (atau tamu). */
