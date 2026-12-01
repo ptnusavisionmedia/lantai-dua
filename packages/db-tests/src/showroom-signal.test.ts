@@ -67,7 +67,10 @@ function showroomChannel(client: SupabaseClient): RealtimeChannel {
 
 async function joined(channel: RealtimeChannel): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('tidak tersambung ke saluran showroom')), 10_000);
+    const timer = setTimeout(
+      () => reject(new Error('tidak tersambung ke saluran showroom')),
+      10_000,
+    );
     channel.subscribe((status, err) => {
       if (status === 'SUBSCRIBED') {
         clearTimeout(timer);
