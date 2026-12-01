@@ -203,7 +203,23 @@ export type OpeningDay = { opens: string; closes: string } | null;
 export type OpeningWeek = {
   byIsoDow: Record<1 | 2 | 3 | 4 | 5 | 6 | 7, OpeningDay>;
   closures: string[];
+  /** Alasan libur yang tidak kosong, per tanggal (desain 1C-4 §5.2, §5.8). */
+  reasons?: Record<string, string>;
 };
+
+// ── Showroom (Fase 1C-4) ──────────────────────────────────────────────────────
+
+/**
+ * Status buka toko (desain 1C-4 §5.2). `reason` adalah alasan libur hari ini: null kalau hari ini
+ * bukan hari libur, `''` kalau libur tanpa alasan.
+ */
+export type OpenState =
+  | { kind: 'open'; closes: Date }
+  | { kind: 'closed'; opens: Date; closesThen: Date; reason: string | null }
+  | { kind: 'closed_long'; reason: string | null };
+
+/** Waktu pandang status unit [from, to): sekarang sampai tutup, atau jam buka berikutnya. */
+export type ShowroomView = { from: Date; to: Date; closed: boolean };
 
 /** Sisa slot berjalan ditambah slot berikutnya (desain 1C-3 §5.5). */
 export type LendWindow = {

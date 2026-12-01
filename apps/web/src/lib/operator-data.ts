@@ -3,6 +3,7 @@ import {
   type BoardUnit,
   type BoardUnitRow,
   fromBoardUnitRow,
+  fromOpeningRows,
   fromOperatorRow,
   fromUnitEventRow,
   isReservationCode,
@@ -172,8 +173,6 @@ export const getUnitHistory = cache(async (code: string): Promise<UnitEvent[]> =
   return data.map(fromUnitEventRow);
 });
 
-const clock = (t: string | null) => (t ? t.slice(0, 5).replace(':', '.') : null);
-
 /** Jam buka per hari dan tanggal libur 15 hari ke depan, untuk perkiraan servis bawaan. */
 export const getOpeningWeek = cache(async (today: string): Promise<OpeningWeek> => {
   const supabase = await createServerSupabase();
@@ -187,22 +186,7 @@ export const getOpeningWeek = cache(async (today: string): Promise<OpeningWeek> 
   ]);
   if (hours.error) throw new Error(`Jam buka gagal dimuat: ${hours.error.message}`);
   if (closures.error) throw new Error(`Hari libur gagal dimuat: ${closures.error.message}`);
-  const byIsoDow: OpeningWeek['byIsoDow'] = {
-    1: null,
-    2: null,
-    3: null,
-    4: null,
-    5: null,
-    6: null,
-    7: null,
-  };
-  for (const h of hours.data) {
-    const opens = clock(h.opens_at);
-    const closes = clock(h.closes_at);
-    byIsoDow[h.isodow as keyof OpeningWeek['byIsoDow']] =
-      opens && closes ? { opens, closes } : null;
-  }
-  return { byIsoDow, closures: closures.data.map((c) => c.date) };
+  return fromOpeningRows(hours.data, closures.data);
 });
 
 /** Jam buka toko pada tanggal WIB itu ("10.00"), atau null kalau tutup atau libur. */

@@ -4,6 +4,7 @@ export { cancelErrorText, createErrorText, slotReasonText, variantLabel } from '
 export { MAX_ITEMS, parseReservationQuery, serializeReservationQuery } from './query';
 export {
   fromBoardUnitRow,
+  fromOpeningRows,
   fromOperatorRow,
   fromReservableRow,
   fromReservationRow,
@@ -12,6 +13,19 @@ export {
   fromUnitChangeRow,
   fromUnitEventRow,
 } from './rows';
+export {
+  hoursSummary,
+  hoursTable,
+  openingWhenText,
+  openState,
+  openStateText,
+  openStateTone,
+  SHOWROOM_LIVE_TEXT,
+  showroomView,
+  showroomWhatsappText,
+  todayHoursText,
+  upcomingClosures,
+} from './showroom';
 export {
   CANCEL_REASON,
   CODE_INVALID,

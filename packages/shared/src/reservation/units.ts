@@ -30,11 +30,12 @@ const ACTIVE = new Set(['scheduled', 'checked_in']);
 const MINUTE = 60_000;
 
 /** "10.00" pada tanggal WIB `date` sebagai waktu. */
-function wibTime(date: string, hhmm: string): Date {
+export function wibTime(date: string, hhmm: string): Date {
   return new Date(`${date}T${hhmm.replace('.', ':')}:00+07:00`);
 }
 
-function isoDow(date: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
+/** Hari ISO tanggal `YYYY-MM-DD`: 1 = Senin … 7 = Minggu. */
+export function isoDow(date: string): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
   return (day === 0 ? 7 : day) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
 }

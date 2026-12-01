@@ -5,6 +5,7 @@ import type {
   BoardUnitRow,
   DemoUnitStatus,
   LostInfo,
+  OpeningWeek,
   OperatorReservation,
   OperatorReservationRow,
   ReservableVariant,
@@ -208,4 +209,38 @@ export function fromUnitEventRow(row: UnitEventRow): UnitEvent {
     note: (row.note as string | null) ?? null,
     actorName: (row.actor_name as string | null) ?? null,
   };
+}
+
+type OpeningHoursRow = { isodow: number; opens_at: string | null; closes_at: string | null };
+
+const clock = (t: string) => t.slice(0, 5).replace(':', '.');
+
+/**
+ * Jam buka per hari dan tanggal libur dari `opening_hours` dan `store_closures`. Hari tanpa baris
+ * atau tanpa jam dianggap tutup. Alasan libur yang kosong tidak disimpan.
+ */
+export function fromOpeningRows(
+  hours: OpeningHoursRow[],
+  closures: { date: string; reason?: string | null }[],
+): OpeningWeek {
+  const byIsoDow: OpeningWeek['byIsoDow'] = {
+    1: null,
+    2: null,
+    3: null,
+    4: null,
+    5: null,
+    6: null,
+    7: null,
+  };
+  for (const h of hours) {
+    if (h.isodow < 1 || h.isodow > 7) continue;
+    byIsoDow[h.isodow as keyof OpeningWeek['byIsoDow']] =
+      h.opens_at && h.closes_at ? { opens: clock(h.opens_at), closes: clock(h.closes_at) } : null;
+  }
+  const reasons: Record<string, string> = {};
+  for (const c of closures) {
+    const reason = c.reason?.trim();
+    if (reason) reasons[c.date] = reason;
+  }
+  return { byIsoDow, closures: closures.map((c) => c.date), reasons };
 }
