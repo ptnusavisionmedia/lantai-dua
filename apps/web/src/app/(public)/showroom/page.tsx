@@ -1,5 +1,7 @@
 import {
+  nextShowroomChangeAt,
   openState,
+  seatLine,
   showroomAreas,
   showroomCategories,
   showroomView,
@@ -14,6 +16,7 @@ import { Directions } from '@/components/showroom/directions';
 import { FreeAreaCard } from '@/components/showroom/free-area-card';
 import { OpenStatus } from '@/components/showroom/open-status';
 import { OpeningHours } from '@/components/showroom/opening-hours';
+import { ShowroomLive } from '@/components/showroom/showroom-live';
 import { UnitList } from '@/components/showroom/unit-list';
 import { WhatsappButton } from '@/components/showroom/whatsapp-button';
 import { getShowroomUnits, getStoreVisit } from '@/lib/showroom-data';
@@ -50,6 +53,12 @@ export default async function ShowroomPage({ searchParams }: Props) {
         .map((a) => ({ ...a, rows: a.rows.filter((r) => r.categorySlug === selected) }))
         .filter((a) => a.rows.length > 0)
     : areas;
+  const nextChangeAt = nextShowroomChangeAt(data.units, data.seats, state, now);
+  // Teks status yang tampil; kalau berubah setelah dimuat ulang, pembaca layar diberi tahu.
+  const statusKey = [
+    ...areas.flatMap((a) => a.rows.map((r) => `${r.variantId}:${r.status?.text ?? ''}`)),
+    ...data.seats.map((s) => `${s.areaId}:${seatLine(s, view, now)?.text ?? ''}`),
+  ].join('|');
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-14 px-4 pt-10 pb-20 md:px-8 md:pt-14">
@@ -75,6 +84,7 @@ export default async function ShowroomPage({ searchParams }: Props) {
         <UnitList areas={shown} seats={data.seats} view={view} now={now} />
         {!selected && <FreeAreaCard names={data.freeAreas} categories={data.freeCategories} />}
 
+        <ShowroomLive nextChangeAt={nextChangeAt?.toISOString() ?? null} statusKey={statusKey} />
         <div className="space-y-2">
           <ButtonLink href="/reservasi/baru" variant="demo">
             Lihat Jadwal Demo

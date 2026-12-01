@@ -196,6 +196,64 @@ test('describes the next opening while the store is closed', async ({ page }) =>
   await expect(main.getByText(/^Status untuk /).first()).toBeVisible();
 });
 
+test('updates a guest page without reloading when units and bookings change', async ({ page }) => {
+  const slot = await nextSlot();
+  test.skip(!(await isOpenNow()) || slot === null, 'Toko tutup atau tidak ada slot lagi hari ini.');
+  if (!slot) return;
+  await clearReservations([CUSTOMER]);
+  await resetUnits();
+  try {
+    await page.goto('/showroom');
+    await expect(page.getByText('Diperbarui otomatis')).toBeVisible({ timeout: 20_000 });
+    await expect(row(page).getByText(/^Tersedia · 2 unit$/)).toBeVisible();
+    await page.evaluate(() => {
+      (window as unknown as { __tetap: number }).__tetap = 1;
+    });
+
+    // Unit masuk servis di "konteks lain" (jalur trigger yang sama dengan operator).
+    await setUnitStatus('DM-S-002', 'servicing', new Date(Date.now() + 3 * HOUR));
+    await expect(row(page).getByText('Tersedia', { exact: true })).toBeVisible({ timeout: 15_000 });
+
+    // Reservasi baru dari pelanggan lain.
+    await reserveAs(CUSTOMER, [SKU], slot.startsAt);
+    await expect(row(page).getByText(`Tersedia · dipesan mulai ${slot.time}`)).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Halaman tidak pernah dimuat ulang penuh.
+    expect(await page.evaluate(() => (window as unknown as { __tetap?: number }).__tetap)).toBe(1);
+  } finally {
+    await setUnitStatus('DM-S-002', 'available');
+  }
+});
+
+test('reloads by itself when a booking starts, even without realtime (review I1)', async ({
+  page,
+}) => {
+  const slot = await nextSlot();
+  test.skip(!(await isOpenNow()) || slot === null, 'Toko tutup atau tidak ada slot lagi hari ini.');
+  if (!slot) return;
+  await clearReservations([CUSTOMER]);
+  await reserveAs(CUSTOMER, [SKU], slot.startsAt);
+  // Tanpa realtime, satu-satunya yang memuat ulang halaman adalah jadwal waktu.
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    ws.close();
+  });
+  await page.clock.install();
+  await page.goto('/showroom');
+  await expect(row(page)).toBeVisible();
+  const reload = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === '/showroom' && r.headers().rsc === '1',
+    { timeout: 15_000 },
+  );
+  await page.clock.fastForward(Date.parse(slot.startsAt) - Date.now() + 5_000);
+  await reload;
+  // Penanda menghitung 20 detik sejak komponen terpasang di browser. Di mode dev, hidrasi bisa baru
+  // selesai setelah jam dimajukan, jadi "Terputus" bisa muncul sampai ±20 detik kemudian.
+  await expect(page.getByText('Terputus')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
+});
+
 test('fits 360 px without horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/showroom');
