@@ -1,12 +1,25 @@
+import { connection } from 'next/server';
 import { ButtonLink } from '@/components/button';
 import { CompareTeaser } from '@/components/home/compare-teaser';
 import { DemoRow } from '@/components/home/demo-row';
 import { RackDoors } from '@/components/home/rack-doors';
+import { VisitShowroom } from '@/components/home/visit-showroom';
 import { listCatalogItems } from '@/lib/catalog-data';
 import { loadComparePage } from '@/lib/compare-data';
+import { getStoreVisit } from '@/lib/showroom-data';
 
 export default async function HomePage() {
-  const [items, compare] = await Promise.all([listCatalogItems(), loadComparePage()]);
+  // Status buka di bagian Kunjungi showroom bergantung pada waktu permintaan.
+  await connection();
+  const nowIso = new Date().toISOString();
+  const [items, compare, visit] = await Promise.all([
+    listCatalogItems(),
+    loadComparePage(),
+    getStoreVisit().catch((error: unknown) => {
+      console.error(error);
+      return null;
+    }),
+  ]);
   return (
     <>
       <section className="mx-auto max-w-[1200px] px-4 pt-14 pb-12 md:px-8 md:pt-24">
@@ -32,6 +45,7 @@ export default async function HomePage() {
         <CompareTeaser items={compare.items} examples={compare.examples} gear={compare.gear} />
       )}
       <RackDoors items={items} />
+      {visit && <VisitShowroom visit={visit} nowIso={nowIso} />}
     </>
   );
 }

@@ -72,3 +72,38 @@ test('home compares the example pair and opens the full page', async ({ page }) 
     `/bandingkan?sekarang=${compareExample.currentSlug}&incaran=razer-deathadder-v3-pro`,
   );
 });
+
+// Fase 1C-4: Kunjungi showroom (L5) dan info toko di footer (L6).
+const ADDRESS = 'Jl. Contoh Raya No. 2, Surabaya';
+
+test('invites visitors to the showroom', async ({ page }) => {
+  await page.goto('/');
+  const visit = page.getByRole('region', { name: 'Kunjungi showroom' });
+  await expect(visit.getByText(/^(Buka sekarang · tutup \d\d\.\d\d|Tutup)/)).toBeVisible();
+  await expect(visit.getByText(/^Hari ini /)).toBeVisible();
+  await expect(visit.getByText(ADDRESS)).toBeVisible();
+  await expect(visit.getByRole('link', { name: 'Cek unit demo sekarang' })).toHaveAttribute(
+    'href',
+    '/showroom',
+  );
+  await expect(visit.getByRole('link', { name: /Lihat Jadwal Demo/ })).toHaveAttribute(
+    'href',
+    '/reservasi/baru',
+  );
+});
+
+test('puts store contact and hours in the footer', async ({ page }) => {
+  await page.goto('/katalog');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByText(ADDRESS)).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Buka peta' })).toHaveAttribute(
+    'href',
+    'https://www.google.com/maps/search/?api=1&query=Surabaya',
+  );
+  await expect(footer.getByRole('link', { name: '0812-0000-0000' })).toHaveAttribute(
+    'href',
+    'https://wa.me/6281200000000',
+  );
+  await expect(footer.getByText('Senin–Sabtu 10.00–21.00 · Minggu 12.00–20.00')).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Kebijakan privasi' })).toBeVisible();
+});
