@@ -57,6 +57,14 @@ const ACCOUNTS = [
     active: true,
     whatsapp: '6281234500003',
   },
+  // Khusus tes e2e halaman showroom (Fase 1C-4), supaya tidak berebut dengan tes lain.
+  {
+    email: 'pelanggan4@lantaidua.test',
+    fullName: 'Putri Maharani',
+    role: 'customer',
+    active: true,
+    whatsapp: '6281234500004',
+  },
 ] as const;
 
 function requireEnv(name: string): string {
