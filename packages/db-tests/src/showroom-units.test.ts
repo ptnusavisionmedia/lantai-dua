@@ -197,6 +197,19 @@ describe('showroom_units', () => {
     expect(row?.busy).toEqual([]);
   });
 
+  it('counts the 8-day window in calendar days, like the next-opening search', async (ctx) => {
+    // Temuan review akhir: halaman mencari hari buka berikutnya sampai hari ke-8 (kalender WIB).
+    // Setelah libur seminggu, pemesanan di hari itu setelah jam sekarang harus tetap terlihat.
+    // Slot 19.30 ada di hari biasa maupun Minggu.
+    const late = slotAt(8, '19.30');
+    if (ms(late) <= Date.now() + 8 * 24 * 60 * 60_000) ctx.skip();
+    await booked('customer', f.vSolo, late);
+    const far = new Date(Date.now() + 20 * 24 * 60 * 60_000).toISOString();
+    expect((await rowOf(unit(0), far))?.busy.map((p) => ms(p.from))).toEqual([ms(late)]);
+    const areaA = (await seatsOf(far)).find((r) => r.area_id === f.areaA);
+    expect(areaA?.seats.map((p) => ms(p.from))).toEqual([ms(late)]);
+  });
+
   it('caps the window at 8 days and survives a past p_until', async () => {
     await booked('customer', f.vSolo, slotAt(weekdayAhead(9), '11.00'));
     const far = new Date(Date.now() + 20 * 24 * 60 * 60_000).toISOString();

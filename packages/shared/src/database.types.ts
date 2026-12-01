@@ -1335,6 +1335,7 @@ export type Database = {
         Args: { p_category_id: string }
         Returns: undefined
       }
+      showroom_horizon: { Args: never; Returns: string }
       showroom_seats: {
         Args: { p_until: string }
         Returns: {
