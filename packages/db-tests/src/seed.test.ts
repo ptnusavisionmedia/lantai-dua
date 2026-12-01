@@ -97,12 +97,16 @@ describe('structural seed', () => {
   it('seeds the fictional store settings', async () => {
     const { data } = await anonClient()
       .from('store_settings')
-      .select('address, session_minutes, pickup_hours')
+      .select('address, session_minutes, pickup_hours, maps_url, directions')
       .single();
     expect(data).toEqual({
       address: 'Jl. Contoh Raya No. 2, Surabaya',
       session_minutes: 30,
       pickup_hours: 48,
+      // Alamatnya fiktif, jadi peta menunjuk kota Surabaya secara umum (desain 1C-4 §5.7).
+      maps_url: 'https://www.google.com/maps/search/?api=1&query=Surabaya',
+      directions:
+        'Parkir motor di depan toko. Masuk lewat lantai 1, lalu naik tangga ke lantai 2. Meja demo ada di sebelah kanan tangga.',
     });
   });
 });

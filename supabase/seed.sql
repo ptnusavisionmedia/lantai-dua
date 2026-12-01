@@ -109,10 +109,21 @@ on conflict (slug) do update set
   is_reservable = excluded.is_reservable,
   sort_order = excluded.sort_order;
 
--- Pengaturan toko (alamat fiktif)
-insert into public.store_settings (id, address, whatsapp) values
-  (true, 'Jl. Contoh Raya No. 2, Surabaya', '6281200000000')
-on conflict (id) do update set address = excluded.address, whatsapp = excluded.whatsapp;
+-- Pengaturan toko (alamat fiktif). Peta menunjuk kota Surabaya secara umum, bukan titik alamat,
+-- supaya tidak mengarah ke rumah orang sungguhan (desain 1C-4 §5.7).
+insert into public.store_settings (id, address, whatsapp, maps_url, directions) values
+  (
+    true,
+    'Jl. Contoh Raya No. 2, Surabaya',
+    '6281200000000',
+    'https://www.google.com/maps/search/?api=1&query=Surabaya',
+    'Parkir motor di depan toko. Masuk lewat lantai 1, lalu naik tangga ke lantai 2. Meja demo ada di sebelah kanan tangga.'
+  )
+on conflict (id) do update set
+  address = excluded.address,
+  whatsapp = excluded.whatsapp,
+  maps_url = excluded.maps_url,
+  directions = excluded.directions;
 
 -- Jam buka: Senin–Sabtu 10.00–21.00, Minggu 12.00–20.00
 insert into public.opening_hours (isodow, opens_at, closes_at) values

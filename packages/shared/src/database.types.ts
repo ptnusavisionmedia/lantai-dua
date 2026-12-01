@@ -914,6 +914,7 @@ export type Database = {
           checkin_open_minutes: number
           compare_example_current_id: string | null
           compare_example_target_id: string | null
+          directions: string | null
           id: boolean
           maps_url: string | null
           max_active_reservations: number
@@ -931,6 +932,7 @@ export type Database = {
           checkin_open_minutes?: number
           compare_example_current_id?: string | null
           compare_example_target_id?: string | null
+          directions?: string | null
           id?: boolean
           maps_url?: string | null
           max_active_reservations?: number
@@ -948,6 +950,7 @@ export type Database = {
           checkin_open_minutes?: number
           compare_example_current_id?: string | null
           compare_example_target_id?: string | null
+          directions?: string | null
           id?: boolean
           maps_url?: string | null
           max_active_reservations?: number
@@ -1331,6 +1334,41 @@ export type Database = {
       revalidate_gear_values: {
         Args: { p_category_id: string }
         Returns: undefined
+      }
+      showroom_seats: {
+        Args: { p_until: string }
+        Returns: {
+          area_id: string
+          capacity: number
+          overdue_sessions: number
+          seats: Json
+        }[]
+      }
+      showroom_units: {
+        Args: { p_until: string }
+        Returns: {
+          area_capacity: number
+          area_id: string
+          area_kind: Database["public"]["Enums"]["demo_area_kind"]
+          area_name: string
+          area_reservable: boolean
+          area_sort: number
+          brand_name: string
+          busy: Json
+          category_name: string
+          category_slug: string
+          category_sort: number
+          model_name: string
+          overdue_session: boolean
+          product_slug: string
+          service_until: string
+          sku: string
+          status: Database["public"]["Enums"]["demo_unit_status"]
+          try_mode: Database["public"]["Enums"]["try_mode"]
+          unit_id: string
+          variant_id: string
+          variant_name: string
+        }[]
       }
       staff_retry_lost_units: { Args: { p_code: string }; Returns: number }
       staff_set_reservation_status: {
