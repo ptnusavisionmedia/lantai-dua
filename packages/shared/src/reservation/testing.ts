@@ -4,6 +4,8 @@ import type {
   OperatorReservation,
   ReservableVariant,
   ReservationSettings,
+  ShowroomSeats,
+  ShowroomUnit,
   Slot,
 } from './types';
 
@@ -68,6 +70,41 @@ export const SETTINGS: ReservationSettings = {
   checkinOpenMinutes: 60,
   noShowAfterMinutes: 15,
 };
+
+let unitCounter = 0;
+
+/** Satu unit hasil `showroom_units`: unit tersedia di Meja Kontrol, tanpa jam pakai. */
+export function makeShowroomUnit(overrides: Partial<ShowroomUnit> = {}): ShowroomUnit {
+  unitCounter += 1;
+  return {
+    unitId: `unit-${unitCounter}`,
+    status: 'available',
+    serviceUntil: null,
+    variantId: 'var-a',
+    sku: 'SKU-A',
+    variantName: 'Black',
+    productSlug: 'produk-a',
+    modelName: 'Model A',
+    brandName: 'Merek',
+    categorySlug: 'mouse',
+    categoryName: 'Mouse',
+    categorySort: 1001,
+    tryMode: 'unit',
+    areaId: 'area-1',
+    areaName: 'Meja Kontrol',
+    areaKind: 'desk',
+    areaCapacity: 3,
+    areaReservable: true,
+    areaSort: 1,
+    overdueSession: false,
+    busy: [],
+    ...overrides,
+  };
+}
+
+export function makeShowroomSeats(overrides: Partial<ShowroomSeats> = {}): ShowroomSeats {
+  return { areaId: 'area-1', capacity: 3, seats: [], overdueSessions: 0, ...overrides };
+}
 
 let counter = 0;
 

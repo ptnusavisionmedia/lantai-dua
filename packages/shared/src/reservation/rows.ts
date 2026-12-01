@@ -8,10 +8,15 @@ import type {
   OpeningWeek,
   OperatorReservation,
   OperatorReservationRow,
+  Period,
   ReservableVariant,
   ReservationRowWithItems,
   ReservationSettings,
   ReservationView,
+  ShowroomSeats,
+  ShowroomSeatsRow,
+  ShowroomUnit,
+  ShowroomUnitRow,
   Slot,
   SlotReason,
   UnitChange,
@@ -243,4 +248,51 @@ export function fromOpeningRows(
     if (reason) reasons[c.date] = reason;
   }
   return { byIsoDow, closures: closures.map((c) => c.date), reasons };
+}
+
+const isPeriod = (p: unknown): p is Period =>
+  typeof p === 'object' &&
+  p !== null &&
+  typeof (p as Period).from === 'string' &&
+  typeof (p as Period).to === 'string';
+
+/** Periode jsonb `[{from, to}]` dari fungsi showroom. Bentuk lain dianggap kosong. */
+const periodsOf = (value: unknown): Period[] =>
+  Array.isArray(value) ? value.filter(isPeriod).map((p) => ({ from: p.from, to: p.to })) : [];
+
+/** Satu baris `showroom_units` (desain 1C-4 §6.2). */
+export function fromShowroomUnitRow(row: ShowroomUnitRow): ShowroomUnit {
+  return {
+    unitId: row.unit_id,
+    status: row.status,
+    serviceUntil: row.service_until,
+    variantId: row.variant_id,
+    sku: row.sku,
+    variantName: row.variant_name,
+    productSlug: row.product_slug,
+    modelName: row.model_name,
+    brandName: row.brand_name,
+    categorySlug: row.category_slug,
+    categoryName: row.category_name,
+    categorySort: row.category_sort,
+    tryMode: row.try_mode,
+    areaId: row.area_id,
+    areaName: row.area_name,
+    areaKind: row.area_kind,
+    areaCapacity: row.area_capacity,
+    areaReservable: row.area_reservable,
+    areaSort: row.area_sort,
+    overdueSession: row.overdue_session,
+    busy: periodsOf(row.busy),
+  };
+}
+
+/** Satu baris `showroom_seats` (desain 1C-4 §6.2a). */
+export function fromShowroomSeatsRow(row: ShowroomSeatsRow): ShowroomSeats {
+  return {
+    areaId: row.area_id,
+    capacity: row.capacity,
+    seats: periodsOf(row.seats),
+    overdueSessions: row.overdue_sessions,
+  };
 }

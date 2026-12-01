@@ -1,3 +1,5 @@
+import type { Tone } from '../catalog/types';
+
 export type ReservationStatus =
   | 'scheduled'
   | 'checked_in'
@@ -220,6 +222,102 @@ export type OpenState =
 
 /** Waktu pandang status unit [from, to): sekarang sampai tutup, atau jam buka berikutnya. */
 export type ShowroomView = { from: Date; to: Date; closed: boolean };
+
+/** Satu periode pakai [from, to) sebagai timestamptz. */
+export type Period = { from: string; to: string };
+
+/** Satu unit yang terlihat publik (`showroom_units`, desain 1C-4 §6.2). */
+export type ShowroomUnit = {
+  unitId: string;
+  status: DemoUnitStatus;
+  serviceUntil: string | null;
+  variantId: string;
+  sku: string;
+  variantName: string;
+  productSlug: string;
+  modelName: string;
+  brandName: string;
+  categorySlug: string;
+  categoryName: string;
+  categorySort: number;
+  tryMode: string;
+  areaId: string;
+  areaName: string;
+  areaKind: 'desk' | 'station' | 'free';
+  areaCapacity: number;
+  areaReservable: boolean;
+  areaSort: number;
+  /** Ada sesi Check-in yang slotnya sudah berakhir tetapi belum ditandai Selesai. */
+  overdueSession: boolean;
+  /** Jam pakai dari reservasi aktif dalam waktu pandang, urut `from`. */
+  busy: Period[];
+};
+
+/** Jam pakai meja satu area yang bisa direservasi (`showroom_seats`, desain 1C-4 §6.2a). */
+export type ShowroomSeats = {
+  areaId: string;
+  capacity: number;
+  seats: Period[];
+  overdueSessions: number;
+};
+
+/** Teks dan nada satu baris status. */
+export type RowStatus = { text: string; tone: Tone };
+
+/** Satu baris varian di daftar unit showroom. `name` berisi "Merek Model · Varian". */
+export type ShowroomRow = {
+  variantId: string;
+  sku: string;
+  productSlug: string;
+  categorySlug: string;
+  categoryName: string;
+  /** Urutan kategori: rak × 1000 + kategori, sama dengan `reservable_variants`. */
+  categorySort: number;
+  name: string;
+  /** Null kalau tidak ada hari buka dalam 8 hari. */
+  status: RowStatus | null;
+};
+
+export type ShowroomArea = {
+  id: string;
+  name: string;
+  reservable: boolean;
+  capacity: number;
+  rows: ShowroomRow[];
+};
+
+/** Bentuk baris RPC `showroom_units`. */
+export type ShowroomUnitRow = {
+  unit_id: string;
+  status: DemoUnitStatus;
+  service_until: string | null;
+  variant_id: string;
+  sku: string;
+  variant_name: string;
+  product_slug: string;
+  model_name: string;
+  brand_name: string;
+  category_slug: string;
+  category_name: string;
+  category_sort: number;
+  try_mode: string;
+  area_id: string;
+  area_name: string;
+  area_kind: 'desk' | 'station' | 'free';
+  area_capacity: number;
+  area_reservable: boolean;
+  area_sort: number;
+  overdue_session: boolean;
+  busy: unknown;
+};
+
+/** Bentuk baris RPC `showroom_seats`. */
+export type ShowroomSeatsRow = {
+  area_id: string;
+  capacity: number;
+  seats: unknown;
+  overdue_sessions: number;
+};
 
 /** Sisa slot berjalan ditambah slot berikutnya (desain 1C-3 §5.5). */
 export type LendWindow = {
