@@ -1,15 +1,10 @@
 'use client';
 
 import type { Tone } from '@lantai-dua/shared/catalog';
-import {
-  LIVE_TEXT,
-  type LiveState,
-  liveState,
-  msUntilWibMidnight,
-  wibDate,
-} from '@lantai-dua/shared/reservation';
+import { LIVE_TEXT, type LiveState, liveState, wibDate } from '@lantai-dua/shared/reservation';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { changeDelayMs, midnightDelayMs } from '@/lib/refresh-gate';
 import { createBrowserSupabase } from '@/lib/supabase/browser';
 import { Button } from '../button';
 import { StatusLine } from '../catalog/status-line';
@@ -27,9 +22,12 @@ const TICK_MS = 5000;
  */
 export function LiveRefresh({
   today,
+  renderedAt,
   nextChangeAt = null,
 }: {
   today: string;
+  /** Jam server saat halaman dirender. */
+  renderedAt: string;
   /** Kapan papan unit perlu dimuat ulang karena waktu (`nextBoardChangeAt`). */
   nextChangeAt?: string | null;
 }) {
@@ -47,7 +45,6 @@ export function LiveRefresh({
     // Setelah dilepas, callback yang terlambat datang diabaikan.
     let active = true;
     let refreshTimer: number | undefined;
-    let midnightTimer: number | undefined;
     let status = 'CONNECTING';
     let notLiveSince: number | null = Date.now();
     let wasLive = false;
@@ -118,19 +115,9 @@ export function LiveRefresh({
     };
     document.addEventListener('visibilitychange', onVisible);
 
-    // Muat ulang sedikit setelah tengah malam WIB, lalu jadwalkan lagi untuk malam berikutnya.
-    const scheduleMidnight = () => {
-      midnightTimer = window.setTimeout(() => {
-        router.refresh();
-        scheduleMidnight();
-      }, msUntilWibMidnight(new Date()) + 1000);
-    };
-    scheduleMidnight();
-
     return () => {
       active = false;
       window.clearTimeout(refreshTimer);
-      window.clearTimeout(midnightTimer);
       window.clearInterval(tick);
       document.removeEventListener('visibilitychange', onVisible);
       void supabase.removeChannel(channel);
@@ -138,13 +125,26 @@ export function LiveRefresh({
   }, [router]);
 
   // Keadaan papan unit yang berubah karena waktu (jendela pinjam, perkiraan servis, sesi berakhir)
-  // dimuat ulang tepat saat waktunya, walaupun tidak ada perubahan di database (review I1).
+  // dimuat ulang tepat saat waktunya, walaupun tidak ada perubahan di database (review I1). Jedanya
+  // dihitung dari jam server saat render, bukan jam perangkat: kalau jam perangkat lebih cepat, muat
+  // ulang akan jalan sebelum server melewati batasnya dan jadwal berikutnya tidak pernah dibuat.
+  // Setiap render membawa `renderedAt` baru, jadi jadwalnya dipasang ulang setelah dimuat ulang.
   useEffect(() => {
     if (!nextChangeAt) return;
-    const delay = Math.max(0, Date.parse(nextChangeAt) - Date.now()) + 1000;
-    const timer = window.setTimeout(() => router.refresh(), delay);
+    const timer = window.setTimeout(
+      () => router.refresh(),
+      changeDelayMs(nextChangeAt, renderedAt),
+    );
     return () => window.clearTimeout(timer);
-  }, [nextChangeAt, router]);
+  }, [nextChangeAt, renderedAt, router]);
+
+  // Muat ulang sedikit setelah tengah malam WIB menurut jam server, supaya layar yang dibiarkan
+  // menyala semalaman berganti ke hari baru. Render hari baru membawa `renderedAt` baru, jadi malam
+  // berikutnya terjadwal lagi.
+  useEffect(() => {
+    const timer = window.setTimeout(() => router.refresh(), midnightDelayMs(renderedAt));
+    return () => window.clearTimeout(timer);
+  }, [renderedAt, router]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">

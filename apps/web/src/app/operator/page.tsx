@@ -73,6 +73,7 @@ export default async function OperatorPage() {
         </div>
         <LiveRefresh
           today={today}
+          renderedAt={nowIso}
           nextChangeAt={
             nextBoardChangeAt(
               units,

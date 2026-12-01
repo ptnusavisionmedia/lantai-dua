@@ -393,14 +393,21 @@ test.describe('unit demo', () => {
 
   test('reloads the board when the lending window moves (review I1)', async ({ page }) => {
     test.skip(!(await openLongEnough()), 'Toko tutup atau hampir tutup.');
-    // Tanpa realtime, satu-satunya yang memuat ulang papan adalah jadwal waktu.
+    // Tanpa realtime, satu-satunya yang memuat ulang papan adalah jadwal waktu. Jadwalnya dihitung
+    // dari jam server saat render, jadi jam baru boleh dimajukan setelah LiveRefresh terpasang. Tanda
+    // terpasangnya: percobaan koneksi realtime dari halaman ini (Supabase mencoba lagi setelah ditutup).
+    let connected: () => void = () => {};
     await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+      connected();
       ws.close();
     });
     await asOperator(page);
     await page.clock.install();
     await page.goto('/operator');
     await expect(page.getByRole('heading', { name: 'Unit demo' })).toBeVisible();
+    await new Promise<void>((resolve) => {
+      connected = resolve;
+    });
     const reload = page.waitForRequest(
       (r) => new URL(r.url()).pathname === '/operator' && r.headers().rsc === '1',
       { timeout: 15_000 },

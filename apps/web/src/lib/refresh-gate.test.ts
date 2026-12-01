@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { changeDelayMs, refreshGate } from './refresh-gate';
+import { changeDelayMs, midnightDelayMs, refreshGate } from './refresh-gate';
 
 // Muat ulang setelah sinyal showroom (desain 1C-4 §5.6): sinyal pertama menjadwalkan muat ulang
 // 1 detik kemudian, sinyal berikutnya tidak menundanya lagi.
@@ -76,4 +76,14 @@ it('times a scheduled reload from the server render time, not the device clock',
 
 it('never schedules a reload in the past', () => {
   expect(changeDelayMs('2026-12-01T07:00:00.000Z', '2026-12-01T07:00:05.000Z')).toBe(1000);
+});
+
+// Hari ini operator berganti hari sedikit setelah tengah malam WIB menurut jam server. Jam perangkat
+// yang lebih cepat tidak boleh membuat muat ulang jalan sebelum server berganti hari.
+it('times the midnight reload from the server render time, not the device clock', () => {
+  const renderedAt = '2026-12-01T16:30:00.000Z'; // 23.30 WIB
+  vi.setSystemTime(new Date('2026-12-01T16:58:00.000Z'));
+  expect(midnightDelayMs(renderedAt)).toBe(30 * 60_000 + 1000);
+  vi.setSystemTime(new Date('2026-12-01T16:00:00.000Z'));
+  expect(midnightDelayMs(renderedAt)).toBe(30 * 60_000 + 1000);
 });
