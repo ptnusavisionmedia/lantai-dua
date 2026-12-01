@@ -235,22 +235,28 @@ test('reloads by itself when a booking starts, even without realtime (review I1)
   if (!slot) return;
   await clearReservations([CUSTOMER]);
   await reserveAs(CUSTOMER, [SKU], slot.startsAt);
-  // Tanpa realtime, satu-satunya yang memuat ulang halaman adalah jadwal waktu.
+  // Tanpa realtime, satu-satunya yang memuat ulang halaman adalah jadwal waktu. Percobaan koneksi
+  // pertama menandai bahwa ShowroomLive sudah terpasang, jadi jadwalnya sudah dipasang sebelum jam
+  // dimajukan (di mode dev, hidrasi bisa selesai beberapa detik setelah halaman tampil).
+  let mounted: () => void = () => {};
+  const live = new Promise<void>((resolve) => {
+    mounted = resolve;
+  });
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    mounted();
     ws.close();
   });
   await page.clock.install();
   await page.goto('/showroom');
   await expect(row(page)).toBeVisible();
+  await live;
   const reload = page.waitForRequest(
     (r) => new URL(r.url()).pathname === '/showroom' && r.headers().rsc === '1',
     { timeout: 15_000 },
   );
   await page.clock.fastForward(Date.parse(slot.startsAt) - Date.now() + 5_000);
   await reload;
-  // Penanda menghitung 20 detik sejak komponen terpasang di browser. Di mode dev, hidrasi bisa baru
-  // selesai setelah jam dimajukan, jadi "Terputus" bisa muncul sampai ±20 detik kemudian.
-  await expect(page.getByText('Terputus')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText('Terputus')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Muat ulang' })).toBeVisible();
 });
 

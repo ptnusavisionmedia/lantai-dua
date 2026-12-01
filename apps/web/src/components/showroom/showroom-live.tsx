@@ -4,7 +4,7 @@ import type { Tone } from '@lantai-dua/shared/catalog';
 import { type LiveState, liveState, SHOWROOM_LIVE_TEXT } from '@lantai-dua/shared/reservation';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { refreshGate, SIGNAL_REFRESH_MS } from '@/lib/refresh-gate';
+import { changeDelayMs, refreshGate, SIGNAL_REFRESH_MS } from '@/lib/refresh-gate';
 import { createBrowserSupabase } from '@/lib/supabase/browser';
 import { Button } from '../button';
 import { StatusLine } from '../catalog/status-line';
@@ -21,10 +21,13 @@ const TOPIC = 'showroom';
  */
 export function ShowroomLive({
   nextChangeAt,
+  renderedAt,
   statusKey,
 }: {
   /** Kapan status halaman bisa berubah karena waktu (`nextShowroomChangeAt`). */
   nextChangeAt: string | null;
+  /** Jam server saat halaman dirender. */
+  renderedAt: string;
   /** Gabungan teks status yang tampil; berubah berarti ada status yang berubah. */
   statusKey: string;
 }) {
@@ -91,12 +94,16 @@ export function ShowroomLive({
 
   // Status yang berubah karena waktu (periode pakai, perkiraan servis, jam buka atau tutup, tengah
   // malam) dimuat ulang tepat saat waktunya, walaupun tidak ada sinyal (review I1).
+  // Jedanya dihitung dari jam server saat render (`renderedAt`), bukan jam perangkat. Setiap render
+  // baru membawa `renderedAt` baru, jadi jadwalnya selalu dipasang ulang setelah dimuat ulang.
   useEffect(() => {
     if (!nextChangeAt) return;
-    const delay = Math.max(0, Date.parse(nextChangeAt) - Date.now()) + 1000;
-    const timer = window.setTimeout(() => router.refresh(), delay);
+    const timer = window.setTimeout(
+      () => router.refresh(),
+      changeDelayMs(nextChangeAt, renderedAt),
+    );
     return () => window.clearTimeout(timer);
-  }, [nextChangeAt, router]);
+  }, [nextChangeAt, renderedAt, router]);
 
   // Pembaca layar diberi tahu hanya kalau ada teks status yang benar-benar berubah.
   const firstKey = useRef(statusKey);

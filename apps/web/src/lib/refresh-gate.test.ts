@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { refreshGate } from './refresh-gate';
+import { changeDelayMs, refreshGate } from './refresh-gate';
 
 // Muat ulang setelah sinyal showroom (desain 1C-4 §5.6): sinyal pertama menjadwalkan muat ulang
 // 1 detik kemudian, sinyal berikutnya tidak menundanya lagi.
@@ -60,4 +60,20 @@ it('cancels a pending run', () => {
   gate.cancel();
   vi.advanceTimersByTime(2000);
   expect(run).toHaveBeenCalledTimes(0);
+});
+
+// Temuan review akhir: jeda muat ulang karena waktu dihitung dari jam server saat halaman dirender,
+// bukan dari jam perangkat pengunjung. Jam perangkat yang lebih cepat tidak boleh membuat muat ulang
+// terjadi sebelum jam server melewati batasnya, lalu berhenti dijadwalkan.
+it('times a scheduled reload from the server render time, not the device clock', () => {
+  const renderedAt = '2026-12-01T07:00:00.000Z';
+  const nextChangeAt = '2026-12-01T08:00:00.000Z';
+  vi.setSystemTime(new Date('2026-12-01T07:05:00.000Z'));
+  expect(changeDelayMs(nextChangeAt, renderedAt)).toBe(60 * 60_000 + 1000);
+  vi.setSystemTime(new Date('2026-12-01T06:50:00.000Z'));
+  expect(changeDelayMs(nextChangeAt, renderedAt)).toBe(60 * 60_000 + 1000);
+});
+
+it('never schedules a reload in the past', () => {
+  expect(changeDelayMs('2026-12-01T07:00:00.000Z', '2026-12-01T07:00:05.000Z')).toBe(1000);
 });

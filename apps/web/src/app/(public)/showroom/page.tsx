@@ -84,7 +84,11 @@ export default async function ShowroomPage({ searchParams }: Props) {
         <UnitList areas={shown} seats={data.seats} view={view} now={now} />
         {!selected && <FreeAreaCard names={data.freeAreas} categories={data.freeCategories} />}
 
-        <ShowroomLive nextChangeAt={nextChangeAt?.toISOString() ?? null} statusKey={statusKey} />
+        <ShowroomLive
+          nextChangeAt={nextChangeAt?.toISOString() ?? null}
+          renderedAt={now.toISOString()}
+          statusKey={statusKey}
+        />
         <div className="space-y-2">
           <ButtonLink href="/reservasi/baru" variant="demo">
             Lihat Jadwal Demo
