@@ -20,7 +20,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProdukPage({ params }: Props) {
   const page = await getProductPage((await params).slug);
   if (!page) notFound();
-  const [viewer, inWishlist] = await Promise.all([getShopper(), isInMyWishlist(page.item.id)]);
+  const viewer = await getShopper();
+  // Wishlist yang gagal dimuat tidak boleh merusak halaman produk.
+  const inWishlist = await isInMyWishlist(page.item.id).catch((error: unknown) => {
+    console.error(error);
+    return false;
+  });
   const { item } = page;
 
   return (

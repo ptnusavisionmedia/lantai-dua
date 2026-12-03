@@ -62,6 +62,34 @@ test('a guest signs in and finds the item in the cart (Review Focus 4)', async (
   await expect(header(page).getByRole('link', { name: 'Keranjang, 1 barang' })).toBeVisible();
 });
 
+test('reloading while the item is still being added does not add it twice (Review Focus 4)', async ({
+  page,
+}) => {
+  await clearCustomerShop(CUSTOMER);
+  await signedIn(page, '/keranjang');
+  let reached: () => void = () => {};
+  const added = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  // Koneksi lambat: barangnya sudah masuk di server, jawabannya belum sampai. Hanya permintaan
+  // pertama yang ditahan (dan dibatalkan oleh muat ulang); yang berikutnya jalan seperti biasa.
+  let held = false;
+  await page.route('**/keranjang*', async (route) => {
+    if (route.request().method() !== 'POST' || held) return route.fallback();
+    held = true;
+    await route.fetch();
+    reached();
+  });
+  await page.goto(`/keranjang?tambah=${A}`);
+  await added;
+  await page.reload();
+  await expect(line(page, A)).toBeVisible();
+  // Waktu bagi tambahan kedua untuk terjadi, kalau ada.
+  await page.waitForTimeout(3000);
+  await page.goto('/keranjang');
+  await expect(header(page).getByRole('link', { name: 'Keranjang, 1 barang' })).toBeVisible();
+});
+
 test('an unknown item in the link shows a message, not an error', async ({ page }) => {
   await signedIn(page, '/keranjang?tambah=TIDAK-ADA');
   await expect(page.getByText('Barang ini sudah tidak dijual.')).toBeVisible();
@@ -237,6 +265,15 @@ test('sends a stale cart back with the line marked (Review Focus 3)', async ({ p
       page.getByText('Stok beberapa barang tidak cukup. Cek keranjang lagi.'),
     ).toBeVisible();
     await expect(line(page, A).getByText('Stok tinggal 1. Kurangi jumlahnya.')).toBeVisible();
+
+    // Setelah barisnya dibenerin, penolakannya tidak lagi berlaku dan pesannya hilang.
+    await line(page, A)
+      .getByRole('button', { name: /^Kurangi jumlah/ })
+      .click();
+    await expect(page.getByRole('link', { name: 'Lanjut ke checkout' })).toBeVisible();
+    await expect(
+      page.getByText('Stok beberapa barang tidak cukup. Cek keranjang lagi.'),
+    ).toHaveCount(0);
   } finally {
     await setStockQty(A, stock[A] ?? 0);
   }
@@ -259,6 +296,29 @@ test('asks again when the total changed since the page was opened', async ({ pag
   await expect(page.getByText(formatRupiah(2 * priceOf(A))).first()).toBeVisible();
   await page.getByRole('button', { name: 'Buat pesanan' }).click();
   await expect(page).toHaveURL(ORDER_URL);
+});
+
+test('points to the order when the checkout answer is lost on the way', async ({ page }) => {
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  await toCheckout(page, A);
+  // Permintaan sampai ke server dan pesanan dibuat, tetapi jawabannya tidak pernah diterima.
+  await page.route('**/checkout', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await route.fetch({ maxRedirects: 0 });
+    await route.abort('connectionreset');
+  });
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+  await expect(page.getByText(/^Jawaban dari toko tidak sampai./)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Pesanan saya' })).toBeVisible();
+
+  // Menekan lagi membawa ke keranjang yang sudah kosong, dan halaman itu menunjuk ke pesanannya.
+  await page.unroute('**/checkout');
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/keranjang');
+  await expect(page.getByText(/^Lu punya 1 pesanan aktif./)).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Pesanan saya' }).click();
+  await expect(page.getByRole('region', { name: 'Aktif' }).getByRole('article')).toHaveCount(1);
 });
 
 test('asks for a WhatsApp number once when the profile has none (A4)', async ({ page }) => {

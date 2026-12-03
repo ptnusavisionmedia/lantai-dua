@@ -1,4 +1,4 @@
-import { CART_ONLY_CUSTOMER, checkoutErrorText } from '@lantai-dua/shared/order';
+import { CART_ONLY_CUSTOMER, cartBlockers, checkoutErrorText } from '@lantai-dua/shared/order';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AddFromUrl } from '@/components/cart/add-from-url';
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Keranjang' };
 
 /**
  * Alasan checkout ditolak yang dibawa dari /checkout: hanya kode ini, bukan teks bebas. Keranjang
- * kosong dan batas pesanan aktif sudah dijelaskan keranjangnya sendiri.
+ * kosong dan batas pesanan aktif dijelaskan CartView, lengkap dengan tautan ke Pesanan saya.
  */
 const CHECKOUT_REASONS = ['stock_short', 'not_sellable', 'order_units_limit'];
 
@@ -52,9 +52,15 @@ async function CustomerCart({ sku, reason }: { sku: string | null; reason: strin
     getOrderSettings(),
     countMyActiveOrders(),
   ]);
+  // Penolakan dari checkout hanya berlaku selama barangnya memang masih bermasalah.
+  const stillBlocked = cartBlockers(lines, settings, activeOrders).some(
+    (b) => b.kind === 'line' || b.kind === 'units',
+  );
   return (
     <>
-      {reason && <Notice tone="error">{checkoutErrorText(reason, settings)}</Notice>}
+      {reason && stillBlocked && (
+        <Notice tone="error">{checkoutErrorText(reason, settings)}</Notice>
+      )}
       <AddFromUrl sku={sku} />
       <CartView lines={lines} settings={settings} activeOrders={activeOrders} />
     </>

@@ -23,6 +23,8 @@ export function AddFromUrl({ sku }: { sku: string | null }) {
     }
     if (handled.current === sku) return;
     handled.current = sku;
+    // URL dibersihkan sebelum menambah, supaya memuat ulang di tengah jalan tidak menambah lagi.
+    window.history.replaceState(null, '', '/keranjang');
     void (async () => {
       try {
         const added = await addToCartAction(sku);

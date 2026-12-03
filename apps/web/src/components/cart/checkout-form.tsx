@@ -2,6 +2,7 @@
 
 import { PICKUP_NAME_MAX, PICKUP_NOTE_MAX } from '@lantai-dua/shared/order';
 import { normalizeWhatsapp, WHATSAPP_INVALID } from '@lantai-dua/shared/whatsapp';
+import Link from 'next/link';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { type FormEvent, useState, useTransition } from 'react';
 import { checkoutAction } from '@/app/(public)/checkout/actions';
@@ -33,6 +34,8 @@ export function CheckoutForm({
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
+  // Jawaban server hilang di jalan: pesanannya bisa saja sudah dibuat.
+  const [lost, setLost] = useState(false);
   const needsOwn = profileWhatsapp === null;
   const pickupValue = pickup ?? profileWhatsapp ?? own;
 
@@ -45,6 +48,7 @@ export function CheckoutForm({
     };
     setErrors(found);
     setError(null);
+    setLost(false);
     if (found.name || found.own || found.pickup) return;
     start(async () => {
       try {
@@ -65,7 +69,7 @@ export function CheckoutForm({
       } catch (thrown) {
         // Pesanan berhasil: server mengarahkan ke halaman detailnya.
         unstable_rethrow(thrown);
-        setError('Gagal menyimpan. Coba lagi sebentar.');
+        setLost(true);
       }
     });
   };
@@ -78,6 +82,15 @@ export function CheckoutForm({
       className="grid gap-5 rounded-lg border border-border bg-surface p-5"
     >
       {error && <Notice tone="error">{error}</Notice>}
+      {lost && (
+        <Notice tone="error">
+          Jawaban dari toko tidak sampai. Pesanan lu mungkin sudah masuk, jadi cek{' '}
+          <Link href="/akun/pesanan" className="underline underline-offset-4">
+            Pesanan saya
+          </Link>{' '}
+          dulu sebelum memesan lagi.
+        </Notice>
+      )}
       {needsOwn && (
         <TextField
           label="Nomor WhatsApp lu"

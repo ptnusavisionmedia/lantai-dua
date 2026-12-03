@@ -33,6 +33,18 @@ export function CartView({
     return (
       <div className="space-y-4 rounded-lg border border-border bg-surface p-5">
         <p className="text-ink-muted">Keranjang masih kosong.</p>
+        {activeOrders > 0 && (
+          <p className="text-ink-muted">
+            Lu punya {activeOrders} pesanan aktif. Kalau baru saja memesan, cek{' '}
+            <Link
+              href="/akun/pesanan"
+              className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            >
+              Pesanan saya
+            </Link>
+            .
+          </p>
+        )}
         <ButtonLink href="/katalog">Lihat Katalog</ButtonLink>
       </div>
     );
