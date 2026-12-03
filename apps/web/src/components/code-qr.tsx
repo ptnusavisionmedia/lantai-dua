@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 
-/** QR berisi kode reservasi, dibuat di server sebagai SVG (dipindai operator saat check-in). */
-export async function ReservationQr({ code, size = 168 }: { code: string; size?: number }) {
+/** QR berisi kode reservasi atau pesanan, dibuat di server sebagai SVG (dipindai operator di toko). */
+export async function CodeQr({ code, size = 168 }: { code: string; size?: number }) {
   const svg = await QRCode.toString(code, {
     type: 'svg',
     margin: 1,

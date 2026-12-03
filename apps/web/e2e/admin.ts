@@ -397,3 +397,9 @@ export async function clearCustomerShop(email: string): Promise<void> {
     if (failed) throw new Error(`bersihkan ${email}: ${failed.message}`);
   }
 }
+
+/** Memindahkan status pesanan lewat admin, seperti yang nanti dilakukan staf (1D-2). */
+export async function setOrderStatus(code: string, status: string): Promise<void> {
+  const { error } = await adminClient().from('orders').update({ status }).eq('code', code);
+  if (error) throw new Error(`status pesanan ${code}: ${error.message}`);
+}

@@ -1,4 +1,11 @@
-import { type CartLine, fromCartLineRow, type OrderSettings } from '@lantai-dua/shared/order';
+import {
+  type CartLine,
+  fromCartLineRow,
+  fromOrderRow,
+  isOrderCode,
+  type OrderSettings,
+  type OrderView,
+} from '@lantai-dua/shared/order';
 import { cache } from 'react';
 import { getCurrentViewer } from './auth';
 import { createServerSupabase } from './supabase/server';
@@ -58,4 +65,36 @@ export const countMyActiveOrders = cache(async (): Promise<number> => {
     .in('status', ['pending', 'preparing', 'ready']);
   if (error) throw new Error(`Pesanan aktif gagal dimuat: ${error.message}`);
   return count ?? 0;
+});
+
+const ORDER_SELECT =
+  'code, status, created_at, preparing_at, ready_at, completed_at, cancelled_at, expired_at, pickup_name, pickup_whatsapp, note, total_idr, cancel_reason, cancelled_by, pickup_deadline, order_items(variant_id, qty, unit_price_idr, item_name)';
+
+/** Pesanan milik pelanggan yang login, terbaru dulu. */
+export const listMyOrders = cache(async (): Promise<OrderView[]> => {
+  const { userId } = await getCurrentViewer();
+  if (!userId) return [];
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_SELECT)
+    .eq('customer_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Pesanan gagal dimuat: ${error.message}`);
+  return data.map(fromOrderRow);
+});
+
+/** Satu pesanan milik pelanggan. Kode akun lain dan kode yang tidak ada sama-sama null. */
+export const getMyOrder = cache(async (code: string): Promise<OrderView | null> => {
+  const { userId } = await getCurrentViewer();
+  if (!userId || !isOrderCode(code)) return null;
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_SELECT)
+    .eq('code', code)
+    .eq('customer_id', userId)
+    .maybeSingle();
+  if (error) throw new Error(`Pesanan gagal dimuat: ${error.message}`);
+  return data ? fromOrderRow(data) : null;
 });

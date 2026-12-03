@@ -1,6 +1,13 @@
 import { formatRupiah } from '@lantai-dua/shared/catalog';
 import { expect, type Page, test } from '@playwright/test';
-import { clearCustomerShop, setStockQty, stockQtyOf } from './admin';
+import {
+  clearCustomerShop,
+  setOrderStatus,
+  setStockQty,
+  setWhatsapp,
+  stockQtyOf,
+  whatsappOf,
+} from './admin';
 import { allProducts, fillLogin, login, variantLabelOf } from './data';
 
 // Keranjang, checkout, pesanan, dan wishlist (desain 1D-1). Berurutan, dengan akun dan varian
@@ -10,6 +17,7 @@ test.describe.configure({ mode: 'serial' });
 
 const CUSTOMER = 'pelanggan5@lantaidua.test';
 const OPERATOR = 'operator1@lantaidua.test';
+const WHATSAPP = '6281234500005';
 const A = 'L2-LOG-GPXS2-BLK';
 const B = 'L2-LSP-HATHOR-BLK';
 
@@ -134,4 +142,202 @@ test('the cart fits 360 px without horizontal scroll', async ({ page }) => {
   await signedIn(page, '/keranjang');
   await expect(line(page, A)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+// ── Checkout dan Pesanan saya ─────────────────────────────────────────────────
+
+const ORDER_URL = /\/akun\/pesanan\/L2-[2-9A-HJKMNP-Z]{8}(\?baru=1)?$/;
+
+async function resetShop(): Promise<void> {
+  await clearCustomerShop(CUSTOMER);
+  for (const sku of [A, B]) await setStockQty(sku, stock[sku] ?? 0);
+}
+
+/** Pelanggan yang sudah masuk menambah satu unit lewat tautan, lalu membuka checkout. */
+async function toCheckout(page: Page, sku: string): Promise<void> {
+  await page.goto(`/keranjang?tambah=${sku}`);
+  await expect(page.getByText('Barang masuk keranjang.')).toBeVisible();
+  await page.getByRole('link', { name: 'Lanjut ke checkout' }).click();
+  await expect(page).toHaveURL('/checkout');
+}
+
+async function order(page: Page, sku: string): Promise<string> {
+  await toCheckout(page, sku);
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+  await expect(page).toHaveURL(ORDER_URL);
+  return new URL(page.url()).pathname.split('/').at(-1) ?? '';
+}
+
+test('checks out and shows the code, QR, and waiting status', async ({ page }) => {
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  await toCheckout(page, A);
+  await expect(page.getByLabel('Nama pengambil')).toHaveValue('Bayu Saputra');
+  await expect(page.getByLabel('Nomor WhatsApp pengambil')).toHaveValue('0812-3450-0005');
+  await expect(page.getByLabel('Nomor WhatsApp lu')).toHaveCount(0);
+  await expect(page.getByText(variantLabelOf(A))).toBeVisible();
+  await expect(page.getByText('Ambil dan bayar di toko. Tunai, QRIS, atau debit.')).toBeVisible();
+  await page.getByLabel('Nama pengambil').fill('Adik Bayu');
+  await page.getByLabel('Catatan (opsional)').fill('Diambil sore');
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+
+  await expect(page).toHaveURL(ORDER_URL);
+  const code = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  await expect(page.getByText('Pesanan dibuat.')).toBeVisible();
+  await expect(page.getByRole('img', { name: `QR ${code}` })).toBeVisible();
+  await expect(page.getByText('Menunggu disiapkan').first()).toBeVisible();
+  await expect(page.getByText('Adik Bayu')).toBeVisible();
+  await expect(page.getByText('Diambil sore')).toBeVisible();
+  await expect(
+    page.getByText('Bayar di toko saat mengambil. Tunai, QRIS, atau debit.'),
+  ).toBeVisible();
+  expect(await stockQtyOf(A)).toBe((stock[A] ?? 0) - 1);
+
+  await page.goto('/keranjang');
+  await expect(page.getByText('Keranjang masih kosong.')).toBeVisible();
+  await expect(header(page).getByRole('link', { name: 'Keranjang', exact: true })).toBeVisible();
+});
+
+test('cancels a waiting order and returns the stock', async ({ page }) => {
+  await signedIn(page, '/akun/pesanan');
+  await page.getByRole('link', { name: /^Detail pesanan L2-/ }).click();
+  await page.getByRole('button', { name: 'Batalkan pesanan' }).click();
+  await page.getByRole('button', { name: 'Ya, batalkan' }).click();
+  await expect(page.getByText('Dibatalkan').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Batalkan pesanan' })).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /^QR / })).toHaveCount(0);
+  expect(await stockQtyOf(A)).toBe(stock[A]);
+});
+
+test('explains why an order being prepared can no longer be cancelled', async ({ page }) => {
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  const code = await order(page, A);
+  // Staf mulai menyiapkan selagi halaman pelanggan masih terbuka.
+  await setOrderStatus(code, 'preparing');
+  await page.getByRole('button', { name: 'Batalkan pesanan' }).click();
+  await page.getByRole('button', { name: 'Ya, batalkan' }).click();
+  await expect(
+    page.getByText('Pesanan ini sudah tidak bisa dibatalkan. Statusnya baru saja berubah.'),
+  ).toBeVisible();
+  await expect(page.getByText('Sedang disiapkan').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Batalkan pesanan' })).toHaveCount(0);
+});
+
+test('sends a stale cart back with the line marked (Review Focus 3)', async ({ page }) => {
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  await toCheckout(page, A);
+  await toCheckout(page, A);
+  await setStockQty(A, 1);
+  try {
+    await page.getByRole('button', { name: 'Buat pesanan' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/keranjang');
+    await expect(
+      page.getByText('Stok beberapa barang tidak cukup. Cek keranjang lagi.'),
+    ).toBeVisible();
+    await expect(line(page, A).getByText('Stok tinggal 1. Kurangi jumlahnya.')).toBeVisible();
+  } finally {
+    await setStockQty(A, stock[A] ?? 0);
+  }
+});
+
+test('asks again when the total changed since the page was opened', async ({ page, context }) => {
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  await toCheckout(page, A);
+  // Tab lain menambah satu unit, jadi total di halaman ini sudah basi.
+  const other = await context.newPage();
+  await other.goto(`/keranjang?tambah=${A}`);
+  await expect(other.getByText('Barang masuk keranjang.')).toBeVisible();
+  await other.close();
+
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+  await expect(
+    page.getByText('Harga ada yang berubah. Cek lagi totalnya sebelum memesan.'),
+  ).toBeVisible();
+  await expect(page.getByText(formatRupiah(2 * priceOf(A))).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+  await expect(page).toHaveURL(ORDER_URL);
+});
+
+test('asks for a WhatsApp number once when the profile has none (A4)', async ({ page }) => {
+  await resetShop();
+  await setWhatsapp(CUSTOMER, null);
+  try {
+    await signedIn(page, '/keranjang');
+    await toCheckout(page, A);
+    await page.getByRole('button', { name: 'Buat pesanan' }).click();
+    await expect(page.getByText('Nomor WhatsApp belum benar.').first()).toBeVisible();
+    await page.getByLabel('Nomor WhatsApp lu').fill('0812 9999 8888');
+    // Nomor pengambil mengikuti nomor profil sampai diisi sendiri.
+    await expect(page.getByLabel('Nomor WhatsApp pengambil')).toHaveValue('0812 9999 8888');
+    await page.getByLabel('Nomor WhatsApp pengambil').fill('0812 7777 6666');
+    await page.getByRole('button', { name: 'Buat pesanan' }).click();
+    await expect(page).toHaveURL(ORDER_URL);
+    await expect(page.getByText('0812-7777-6666')).toBeVisible();
+    expect(await whatsappOf(CUSTOMER)).toBe('6281299998888');
+  } finally {
+    await setWhatsapp(CUSTOMER, WHATSAPP);
+  }
+});
+
+test('stops a third active order and lists orders in the account', async ({ page }) => {
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  const first = await order(page, A);
+  const second = await order(page, B);
+  await page.goto(`/keranjang?tambah=${A}`);
+  await expect(
+    page.getByText('Lu sudah punya 2 pesanan aktif. Selesaikan atau batalkan salah satunya dulu.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lanjut ke checkout' })).toBeDisabled();
+  // Membuka checkout langsung lewat URL juga kembali ke keranjang.
+  await page.goto('/checkout');
+  await expect(page).toHaveURL('/keranjang');
+
+  await page.getByRole('link', { name: 'Pesanan saya' }).click();
+  await expect(page).toHaveURL('/akun/pesanan');
+  const active = page.getByRole('region', { name: 'Aktif' });
+  await expect(active.getByRole('article')).toHaveCount(2);
+  await expect(active.getByRole('article').first()).toContainText(second);
+
+  await page.goto('/akun');
+  const summary = page.getByRole('region', { name: 'Pesanan aktif' });
+  for (const code of [first, second]) await expect(summary.getByText(code)).toBeVisible();
+});
+
+test("hides other accounts' orders behind the same not-found page (Review Focus 5)", async ({
+  page,
+}) => {
+  await signedIn(page, '/akun/pesanan');
+  const href = await page
+    .getByRole('link', { name: /^Detail pesanan L2-/ })
+    .first()
+    .getAttribute('href');
+  await page.context().clearCookies();
+  await login(page, 'pelanggan2@lantaidua.test', '/akun/pesanan');
+  await expect(page).toHaveURL('/akun/pesanan', { timeout: 15_000 });
+  for (const path of [href ?? '', '/akun/pesanan/L2-ZZZZZZZZ', '/akun/pesanan/apa-saja']) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Pesanan tidak ditemukan' })).toBeVisible();
+  }
+});
+
+test('checkout and order pages fit 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const fits = async () =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+  await resetShop();
+  await signedIn(page, '/keranjang');
+  await toCheckout(page, A);
+  await fits();
+  await page.getByRole('button', { name: 'Buat pesanan' }).click();
+  await expect(page).toHaveURL(ORDER_URL);
+  await fits();
+  await page.goto('/akun/pesanan');
+  await fits();
 });

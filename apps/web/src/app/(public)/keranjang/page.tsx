@@ -1,11 +1,18 @@
-import { CART_ONLY_CUSTOMER } from '@lantai-dua/shared/order';
+import { CART_ONLY_CUSTOMER, checkoutErrorText } from '@lantai-dua/shared/order';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AddFromUrl } from '@/components/cart/add-from-url';
 import { CartView } from '@/components/cart/cart-view';
+import { Notice } from '@/components/notice';
 import { countMyActiveOrders, getCart, getOrderSettings, getShopper } from '@/lib/order-data';
 
 export const metadata: Metadata = { title: 'Keranjang' };
+
+/**
+ * Alasan checkout ditolak yang dibawa dari /checkout: hanya kode ini, bukan teks bebas. Keranjang
+ * kosong dan batas pesanan aktif sudah dijelaskan keranjangnya sendiri.
+ */
+const CHECKOUT_REASONS = ['stock_short', 'not_sellable', 'order_units_limit'];
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -14,7 +21,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
  * diperiksa di sini, bukan di proxy, supaya staf mendapat penjelasan (rencana P7).
  */
 export default async function KeranjangPage({ searchParams }: Props) {
-  const { tambah } = await searchParams;
+  const { tambah, pesan } = await searchParams;
   const sku = typeof tambah === 'string' && tambah !== '' ? tambah : null;
   const shopper = await getShopper();
   if (shopper === 'guest') {
@@ -30,13 +37,16 @@ export default async function KeranjangPage({ searchParams }: Props) {
       {shopper === 'staff' ? (
         <p className="text-ink-muted">{CART_ONLY_CUSTOMER}</p>
       ) : (
-        <CustomerCart sku={sku} />
+        <CustomerCart
+          sku={sku}
+          reason={typeof pesan === 'string' && CHECKOUT_REASONS.includes(pesan) ? pesan : null}
+        />
       )}
     </section>
   );
 }
 
-async function CustomerCart({ sku }: { sku: string | null }) {
+async function CustomerCart({ sku, reason }: { sku: string | null; reason: string | null }) {
   const [lines, settings, activeOrders] = await Promise.all([
     getCart(),
     getOrderSettings(),
@@ -44,6 +54,7 @@ async function CustomerCart({ sku }: { sku: string | null }) {
   ]);
   return (
     <>
+      {reason && <Notice tone="error">{checkoutErrorText(reason, settings)}</Notice>}
       <AddFromUrl sku={sku} />
       <CartView lines={lines} settings={settings} activeOrders={activeOrders} />
     </>

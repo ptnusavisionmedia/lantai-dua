@@ -9,10 +9,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StatusLine } from '@/components/catalog/status-line';
+import { CodeQr } from '@/components/code-qr';
 import { Notice } from '@/components/notice';
 import { CancelReservation } from '@/components/reservation/cancel-reservation';
 import { LostUnitNotice } from '@/components/reservation/lost-unit-notice';
-import { ReservationQr } from '@/components/reservation/reservation-qr';
 import { getMyReservation, getStoreInfo } from '@/lib/reservation-data';
 
 type Props = {
@@ -122,7 +122,7 @@ export default async function ReservasiDetailPage({ params, searchParams }: Prop
         </div>
         {live && (
           <div className="justify-self-start">
-            <ReservationQr code={r.code} />
+            <CodeQr code={r.code} />
           </div>
         )}
       </div>

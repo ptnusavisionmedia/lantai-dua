@@ -12,6 +12,7 @@ export default async function AkunLayout({ children }: { children: ReactNode }) 
       nav={[
         { href: '/akun', label: 'Ringkasan' },
         { href: '/akun/reservasi', label: 'Reservasi' },
+        { href: '/akun/pesanan', label: 'Pesanan' },
         { href: '/akun/wishlist', label: 'Wishlist' },
       ]}
     >

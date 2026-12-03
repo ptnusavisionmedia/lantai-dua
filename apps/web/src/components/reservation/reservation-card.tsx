@@ -6,7 +6,7 @@ import {
 } from '@lantai-dua/shared/reservation';
 import Link from 'next/link';
 import { StatusLine } from '../catalog/status-line';
-import { ReservationQr } from './reservation-qr';
+import { CodeQr } from '../code-qr';
 
 function summary(r: ReservationView): string {
   const [first, ...rest] = r.items;
@@ -42,7 +42,7 @@ export function ReservationCard({
           {r.code}
         </Link>
       </div>
-      {withQr && <ReservationQr code={r.code} size={120} />}
+      {withQr && <CodeQr code={r.code} size={120} />}
     </article>
   );
 }
