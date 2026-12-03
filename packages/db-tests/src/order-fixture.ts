@@ -179,3 +179,59 @@ export async function setStock(variantId: string, qty: number): Promise<void> {
     .eq('id', variantId);
   fail('ubah stok', error);
 }
+
+export type CheckoutResult = {
+  code: string | null;
+  error: { message: string; details: string | null } | null;
+};
+
+/** Memanggil `checkout`. Total yang dikirim bawaannya total keranjang saat ini. */
+export async function checkoutAs(
+  who: Persona,
+  opts: {
+    name?: string;
+    whatsapp?: string;
+    note?: string;
+    expectedTotal?: number;
+    profileWhatsapp?: string;
+  } = {},
+): Promise<CheckoutResult> {
+  const expected =
+    opts.expectedTotal ?? (await cartOf(who)).reduce((sum, l) => sum + l.price_idr * l.qty, 0);
+  const { data, error } = await clientFor(who).rpc('checkout', {
+    p_pickup_name: opts.name ?? 'Tes pengambil',
+    p_pickup_whatsapp: opts.whatsapp ?? '6281200000009',
+    p_note: opts.note ?? null,
+    p_expected_total: expected,
+    p_profile_whatsapp: opts.profileWhatsapp ?? null,
+  });
+  return {
+    code: (data as string | null) ?? null,
+    error: error ? { message: error.message, details: error.details || null } : null,
+  };
+}
+
+/** Pesanan baru yang harus berhasil dibuat. */
+export async function ordered(who: Persona, items: [string, number][]): Promise<string> {
+  for (const [variantId, qty] of items) await fillCart(who, variantId, qty);
+  const { code, error } = await checkoutAs(who);
+  if (!code) throw new Error(`checkout: ${error?.message}`);
+  return code;
+}
+
+export async function cancelAs(who: Persona | 'anon', code: string): Promise<string | null> {
+  const { error } = await clientOf(who).rpc('cancel_order', { p_code: code });
+  return error?.message ?? null;
+}
+
+export async function orderOf(code: string) {
+  const { data, error } = await adminClient()
+    .from('orders')
+    .select(
+      'id, status, customer_id, pickup_name, pickup_whatsapp, note, total_idr, cancelled_at, cancelled_by, order_items(variant_id, qty, unit_price_idr, item_name), stock_movements(variant_id, delta, reason, actor)',
+    )
+    .eq('code', code)
+    .single();
+  fail(`pesanan ${code}`, error);
+  return data as NonNullable<typeof data>;
+}

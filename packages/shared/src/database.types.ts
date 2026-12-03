@@ -1547,6 +1547,7 @@ export type Database = {
         Args: { p_area_id: string; p_period: unknown }
         Returns: boolean
       }
+      cancel_order: { Args: { p_code: string }; Returns: undefined }
       cancel_reservation: { Args: { p_code: string }; Returns: undefined }
       cart_add: { Args: { p_variant_id: string }; Returns: number }
       cart_lines: {
@@ -1570,6 +1571,16 @@ export type Database = {
       cart_set_qty: {
         Args: { p_qty: number; p_variant_id: string }
         Returns: undefined
+      }
+      checkout: {
+        Args: {
+          p_expected_total: number
+          p_note: string
+          p_pickup_name: string
+          p_pickup_whatsapp: string
+          p_profile_whatsapp?: string
+        }
+        Returns: string
       }
       close_overdue_reservations: {
         Args: Record<PropertyKey, never>
