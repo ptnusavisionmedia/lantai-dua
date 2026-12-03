@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ProductView } from '@/components/product/product-view';
 import { getProductPage } from '@/lib/catalog-data';
+import { getShopper } from '@/lib/order-data';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -19,6 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProdukPage({ params }: Props) {
   const page = await getProductPage((await params).slug);
   if (!page) notFound();
+  const viewer = await getShopper();
   const { item } = page;
 
   return (
@@ -47,7 +49,7 @@ export default async function ProdukPage({ params }: Props) {
       </nav>
       <div className="mt-6">
         <Suspense>
-          <ProductView {...page} />
+          <ProductView {...page} viewer={viewer} />
         </Suspense>
       </div>
     </section>

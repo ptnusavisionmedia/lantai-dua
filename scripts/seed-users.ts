@@ -65,6 +65,14 @@ const ACCOUNTS = [
     active: true,
     whatsapp: '6281234500004',
   },
+  // Khusus tes e2e keranjang, pesanan, dan wishlist (Fase 1D-1).
+  {
+    email: 'pelanggan5@lantaidua.test',
+    fullName: 'Bayu Saputra',
+    role: 'customer',
+    active: true,
+    whatsapp: '6281234500005',
+  },
 ] as const;
 
 function requireEnv(name: string): string {

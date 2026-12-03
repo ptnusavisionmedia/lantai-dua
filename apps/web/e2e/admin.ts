@@ -355,3 +355,45 @@ export async function addUnitHistory(
     if (itemError) throw new Error(`riwayat item: ${itemError.message}`);
   }
 }
+
+// ── Keranjang, pesanan, dan wishlist (Fase 1D-1) ──────────────────────────────
+
+export async function stockQtyOf(sku: string): Promise<number> {
+  const { data, error } = await adminClient()
+    .from('product_variants')
+    .select('stock_qty')
+    .eq('sku', sku)
+    .single();
+  if (error) throw new Error(`stok ${sku}: ${error.message}`);
+  return (data as { stock_qty: number }).stock_qty;
+}
+
+export async function setStockQty(sku: string, qty: number): Promise<void> {
+  const { error } = await adminClient()
+    .from('product_variants')
+    .update({ stock_qty: qty })
+    .eq('sku', sku);
+  if (error) throw new Error(`ubah stok ${sku}: ${error.message}`);
+}
+
+/**
+ * Menghapus pesanan (beserta riwayat stoknya), keranjang, dan wishlist akun tes. Stok tidak ikut
+ * kembali; tes mengembalikannya sendiri lewat `setStockQty`.
+ */
+export async function clearCustomerShop(email: string): Promise<void> {
+  const admin = adminClient();
+  const ids = await userIds(admin, [email]);
+  const { data: orders, error } = await admin.from('orders').select('id').in('customer_id', ids);
+  if (error) throw new Error(`pesanan ${email}: ${error.message}`);
+  const orderIds = (orders ?? []).map((o) => o.id as string);
+  const steps = [
+    () => admin.from('stock_movements').delete().in('order_id', orderIds),
+    () => admin.from('orders').delete().in('id', orderIds),
+    () => admin.from('cart_items').delete().in('customer_id', ids),
+    () => admin.from('wishlist_items').delete().in('customer_id', ids),
+  ];
+  for (const step of steps) {
+    const { error: failed } = await step();
+    if (failed) throw new Error(`bersihkan ${email}: ${failed.message}`);
+  }
+}

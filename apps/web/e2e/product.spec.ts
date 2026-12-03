@@ -68,12 +68,13 @@ test('out of stock with an available demo still offers a trial', async ({ page }
   );
 });
 
-test('in-stock variant links to the cart', async ({ page }) => {
+test('an in-stock variant sends a guest to sign in, then to the cart', async ({ page }) => {
   const inStock = pick('stok', (p) => (sorted(p)[0]?.stockQty ?? 0) > 0);
   await page.goto(`/produk/${inStock.slug}`);
+  const next = `/keranjang?tambah=${sorted(inStock)[0]?.sku}`;
   await expect(page.getByRole('link', { name: 'Tambah ke keranjang' })).toHaveAttribute(
     'href',
-    `/keranjang?tambah=${sorted(inStock)[0]?.sku}`,
+    `/masuk?next=${encodeURIComponent(next)}`,
   );
 });
 

@@ -9,7 +9,9 @@ import {
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { ProductPage } from '@/lib/catalog-data';
-import { Button, ButtonLink } from '../button';
+import type { Shopper } from '@/lib/order-data';
+import { ButtonLink } from '../button';
+import { AddToCart, AddToCartNote } from '../cart/add-to-cart';
 import { ProductImage } from '../catalog/product-image';
 import { StatusLine } from '../catalog/status-line';
 import { SpecTable } from './spec-table';
@@ -22,7 +24,8 @@ export function ProductView({
   variants,
   hygieneNote,
   freeAreaName,
-}: ProductPage) {
+  viewer,
+}: ProductPage & { viewer: Shopper }) {
   const searchParams = useSearchParams();
   const fromUrl = searchParams.get('varian');
 
@@ -107,13 +110,12 @@ export function ProductView({
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
-          {variant.stockQty > 0 ? (
-            <ButtonLink href={`/keranjang?tambah=${encodeURIComponent(variant.sku)}`}>
-              Tambah ke keranjang
-            </ButtonLink>
-          ) : (
-            <Button disabled>Tambah ke keranjang</Button>
-          )}
+          <AddToCart
+            key={variant.sku}
+            sku={variant.sku}
+            stockQty={variant.stockQty}
+            viewer={viewer}
+          />
           {canTry && (
             <ButtonLink
               variant="demo"
@@ -128,6 +130,7 @@ export function ProductView({
             </ButtonLink>
           )}
         </div>
+        <AddToCartNote viewer={viewer} />
         <ButtonLink variant="text" href="/akun/wishlist" className="mt-2">
           Simpan ke wishlist
         </ButtonLink>
