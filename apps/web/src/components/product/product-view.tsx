@@ -15,6 +15,7 @@ import { AddToCart, AddToCartNote } from '../cart/add-to-cart';
 import { ProductImage } from '../catalog/product-image';
 import { StatusLine } from '../catalog/status-line';
 import { SpecTable } from './spec-table';
+import { WishlistToggle } from './wishlist-toggle';
 
 export function ProductView({
   item,
@@ -25,7 +26,8 @@ export function ProductView({
   hygieneNote,
   freeAreaName,
   viewer,
-}: ProductPage & { viewer: Shopper }) {
+  inWishlist,
+}: ProductPage & { viewer: Shopper; inWishlist: boolean }) {
   const searchParams = useSearchParams();
   const fromUrl = searchParams.get('varian');
 
@@ -131,9 +133,7 @@ export function ProductView({
           )}
         </div>
         <AddToCartNote viewer={viewer} />
-        <ButtonLink variant="text" href="/akun/wishlist" className="mt-2">
-          Simpan ke wishlist
-        </ButtonLink>
+        <WishlistToggle productId={item.id} slug={item.slug} viewer={viewer} saved={inWishlist} />
 
         {item.tryMode === 'free' ? (
           <p className="mt-4 text-ink-muted">

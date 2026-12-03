@@ -341,3 +341,56 @@ test('checkout and order pages fit 360 px', async ({ page }) => {
   await page.goto('/akun/pesanan');
   await fits();
 });
+
+// ── Wishlist ──────────────────────────────────────────────────────────────────
+
+test('saves a product to the wishlist and removes it', async ({ page }) => {
+  await resetShop();
+  await signedIn(page, '/akun/wishlist');
+  await expect(page.getByText('Wishlist masih kosong.')).toBeVisible();
+
+  for (const sku of [A, B]) {
+    await page.goto(urlOf(sku));
+    const save = page.getByRole('button', { name: 'Simpan ke wishlist' });
+    await expect(save).toHaveAttribute('aria-pressed', 'false');
+    await save.click();
+    await expect(page.getByRole('button', { name: 'Tersimpan di wishlist' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Tersimpan di wishlist' })).toBeVisible();
+
+  await page.goto('/akun/wishlist');
+  const cards = page.getByTestId('product-card');
+  await expect(cards).toHaveCount(2);
+  // Terbaru disimpan dulu, dengan status stok dan demo dalam kata.
+  await expect(cards.first()).toContainText(productOf(B).modelName);
+  await expect(cards.first()).toContainText('Stok tersedia');
+
+  await page.getByRole('button', { name: `Hapus ${productOf(B).modelName} dari wishlist` }).click();
+  await expect(cards).toHaveCount(1);
+
+  // Tombol di detail produk juga bisa melepasnya.
+  await page.goto(urlOf(A));
+  await page.getByRole('button', { name: 'Tersimpan di wishlist' }).click();
+  await expect(page.getByRole('button', { name: 'Simpan ke wishlist' })).toBeVisible();
+  await page.goto('/akun/wishlist');
+  await expect(page.getByText('Wishlist masih kosong.')).toBeVisible();
+});
+
+test('sends a guest to sign in before saving, and hides the button from staff', async ({
+  page,
+}) => {
+  await page.goto(urlOf(B));
+  await expect(page.getByRole('link', { name: 'Simpan ke wishlist' })).toHaveAttribute(
+    'href',
+    `/masuk?next=${encodeURIComponent(`/produk/${productOf(B).slug}`)}`,
+  );
+  await login(page, OPERATOR);
+  await expect(page).toHaveURL('/operator', { timeout: 15_000 });
+  await page.goto(urlOf(B));
+  await expect(page.getByText('Keranjang hanya untuk akun pelanggan.')).toBeVisible();
+  await expect(page.getByText('Simpan ke wishlist')).toHaveCount(0);
+});

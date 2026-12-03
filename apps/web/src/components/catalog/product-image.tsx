@@ -10,10 +10,13 @@ export function ProductImage({
   path,
   category,
   alt,
+  compact = false,
 }: {
   path: string | null;
   category: string;
   alt: string;
+  /** Jarak tepi kecil untuk gambar mini, misalnya di keranjang. */
+  compact?: boolean;
 }) {
   const url = productImageUrl(path);
   return (
@@ -26,10 +29,14 @@ export function ProductImage({
             fill
             unoptimized
             sizes="(min-width: 1024px) 33vw, 100vw"
-            className="object-contain p-4"
+            className={`object-contain ${compact ? 'p-1.5' : 'p-4'}`}
           />
         ) : (
-          <div role="img" aria-label={alt} className="flex h-full items-center justify-center p-6">
+          <div
+            role="img"
+            aria-label={alt}
+            className={`flex h-full items-center justify-center ${compact ? 'p-1.5' : 'p-6'}`}
+          >
             <ProductIllustration category={category} className="h-full max-h-40 w-full" />
           </div>
         )}

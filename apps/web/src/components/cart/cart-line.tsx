@@ -27,8 +27,8 @@ export function CartLineRow({
     line.sellable && unitsLeft > 0 && line.qty < Math.min(MAX_QTY_PER_VARIANT, line.stockQty);
   return (
     <li className="grid grid-cols-[88px_minmax(0,1fr)] gap-4 border-t border-border py-5 first:border-t-0 sm:grid-cols-[120px_minmax(0,1fr)]">
-      <div className="overflow-hidden rounded-md border border-border">
-        <ProductImage path={line.imagePath} category={line.categorySlug} alt="" />
+      <div className="self-start overflow-hidden rounded-md border border-border">
+        <ProductImage path={line.imagePath} category={line.categorySlug} alt={line.name} compact />
       </div>
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-x-4">

@@ -1,3 +1,4 @@
+import type { CatalogItem } from '@lantai-dua/shared/catalog';
 import {
   type CartLine,
   fromCartLineRow,
@@ -8,6 +9,7 @@ import {
 } from '@lantai-dua/shared/order';
 import { cache } from 'react';
 import { getCurrentViewer } from './auth';
+import { listCatalogItems } from './catalog-data';
 import { createServerSupabase } from './supabase/server';
 
 // Data keranjang dan pesanan milik pelanggan (desain 1D-1 §8). Semua dibaca dengan sesi pengunjung;
@@ -97,4 +99,34 @@ export const getMyOrder = cache(async (code: string): Promise<OrderView | null> 
     .maybeSingle();
   if (error) throw new Error(`Pesanan gagal dimuat: ${error.message}`);
   return data ? fromOrderRow(data) : null;
+});
+
+/** Produk di wishlist, terbaru disimpan dulu. Yang tidak tampil di katalog tidak ikut. */
+export const listMyWishlist = cache(async (): Promise<CatalogItem[]> => {
+  const { userId } = await getCurrentViewer();
+  if (!userId) return [];
+  const supabase = await createServerSupabase();
+  const [saved, items] = await Promise.all([
+    supabase
+      .from('wishlist_items')
+      .select('product_id')
+      .eq('customer_id', userId)
+      .order('created_at', { ascending: false }),
+    listCatalogItems(),
+  ]);
+  if (saved.error) throw new Error(`Wishlist gagal dimuat: ${saved.error.message}`);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return saved.data.flatMap((row) => byId.get(row.product_id) ?? []);
+});
+
+export const isInMyWishlist = cache(async (productId: string): Promise<boolean> => {
+  if ((await getShopper()) !== 'customer') return false;
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from('wishlist_items')
+    .select('product_id')
+    .eq('product_id', productId)
+    .maybeSingle();
+  if (error) throw new Error(`Wishlist gagal dimuat: ${error.message}`);
+  return data !== null;
 });
