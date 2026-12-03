@@ -25,6 +25,7 @@ export type Database = {
           row_id: string
           table_name: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -53,6 +54,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -64,6 +66,53 @@ export type Database = {
           slug?: string
         }
         Relationships: []
+      }
+      cart_items: {
+        Row: {
+          created_at: string
+          customer_id: string
+          qty: number
+          updated_at: string
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          qty: number
+          updated_at?: string
+          variant_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          qty?: number
+          updated_at?: string
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cart_items_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cart_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cart_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variant_availability"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       categories: {
         Row: {
@@ -78,6 +127,7 @@ export type Database = {
           try_mode: Database["public"]["Enums"]["try_mode"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -128,6 +178,7 @@ export type Database = {
           unit: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
@@ -175,6 +226,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -202,6 +254,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           capacity: number
           created_at?: string
@@ -239,6 +292,7 @@ export type Database = {
           unit_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -294,6 +348,7 @@ export type Database = {
           service_until: string | null
           unit_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string
@@ -346,6 +401,7 @@ export type Database = {
           period: unknown
           unit_id: string
         }
+        ComputedFields: never
         Insert: {
           block_id?: string | null
           id?: string
@@ -410,6 +466,7 @@ export type Database = {
           updated_at: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           area_id: string
           code: string
@@ -462,6 +519,7 @@ export type Database = {
           isodow: number
           opens_at: string | null
         }
+        ComputedFields: never
         Insert: {
           closes_at?: string | null
           isodow: number
@@ -474,6 +532,135 @@ export type Database = {
         }
         Relationships: []
       }
+      order_items: {
+        Row: {
+          id: string
+          item_name: string
+          order_id: string
+          qty: number
+          unit_price_idr: number
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          item_name: string
+          order_id: string
+          qty: number
+          unit_price_idr: number
+          variant_id: string
+        }
+        Update: {
+          id?: string
+          item_name?: string
+          order_id?: string
+          qty?: number
+          unit_price_idr?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variant_availability"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: Database["public"]["Enums"]["order_cancelled_by"] | null
+          code: string
+          completed_at: string | null
+          created_at: string
+          customer_id: string | null
+          expired_at: string | null
+          id: string
+          note: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"] | null
+          pickup_deadline: string | null
+          pickup_name: string
+          pickup_whatsapp: string
+          preparing_at: string | null
+          ready_at: string | null
+          status: Database["public"]["Enums"]["order_status"]
+          total_idr: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?:
+            | Database["public"]["Enums"]["order_cancelled_by"]
+            | null
+          code: string
+          completed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          expired_at?: string | null
+          id?: string
+          note?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
+          pickup_deadline?: string | null
+          pickup_name: string
+          pickup_whatsapp: string
+          preparing_at?: string | null
+          ready_at?: string | null
+          status?: Database["public"]["Enums"]["order_status"]
+          total_idr: number
+          updated_at?: string
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?:
+            | Database["public"]["Enums"]["order_cancelled_by"]
+            | null
+          code?: string
+          completed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          expired_at?: string | null
+          id?: string
+          note?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
+          pickup_deadline?: string | null
+          pickup_name?: string
+          pickup_whatsapp?: string
+          preparing_at?: string | null
+          ready_at?: string | null
+          status?: Database["public"]["Enums"]["order_status"]
+          total_idr?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_images: {
         Row: {
           alt: string
@@ -484,6 +671,7 @@ export type Database = {
           storage_path: string
           variant_id: string | null
         }
+        ComputedFields: never
         Insert: {
           alt?: string
           id?: string
@@ -542,7 +730,7 @@ export type Database = {
       }
       product_variants: {
         Row: {
-          attributes: Json
+          attributes: NonNullable<Json>
           created_at: string
           id: string
           is_active: boolean
@@ -554,8 +742,9 @@ export type Database = {
           stock_qty: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          attributes?: Json
+          attributes?: NonNullable<Json>
           created_at?: string
           id?: string
           is_active?: boolean
@@ -568,7 +757,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          attributes?: Json
+          attributes?: NonNullable<Json>
           created_at?: string
           id?: string
           is_active?: boolean
@@ -619,9 +808,10 @@ export type Database = {
           model_name: string
           slug: string
           spec_source_url: string | null
-          specs: Json
+          specs: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           brand_id: string
           category_id: string
@@ -636,7 +826,7 @@ export type Database = {
           model_name: string
           slug: string
           spec_source_url?: string | null
-          specs?: Json
+          specs?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -653,7 +843,7 @@ export type Database = {
           model_name?: string
           slug?: string
           spec_source_url?: string | null
-          specs?: Json
+          specs?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -683,6 +873,7 @@ export type Database = {
           updated_at: string
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string
@@ -713,6 +904,7 @@ export type Database = {
           unit_id: string | null
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_active?: boolean
@@ -806,6 +998,7 @@ export type Database = {
           reservation_id: string
           seat_no: number
         }
+        ComputedFields: never
         Insert: {
           area_id: string
           id?: string
@@ -854,6 +1047,7 @@ export type Database = {
           status: Database["public"]["Enums"]["reservation_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -892,11 +1086,68 @@ export type Database = {
           },
         ]
       }
+      stock_movements: {
+        Row: {
+          actor: string | null
+          created_at: string
+          delta: number
+          id: string
+          note: string | null
+          order_id: string | null
+          reason: Database["public"]["Enums"]["stock_reason"]
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          created_at?: string
+          delta: number
+          id?: string
+          note?: string | null
+          order_id?: string | null
+          reason: Database["public"]["Enums"]["stock_reason"]
+          variant_id: string
+        }
+        Update: {
+          actor?: string | null
+          created_at?: string
+          delta?: number
+          id?: string
+          note?: string | null
+          order_id?: string | null
+          reason?: Database["public"]["Enums"]["stock_reason"]
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variant_availability"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_closures: {
         Row: {
           date: string
           reason: string
         }
+        ComputedFields: never
         Insert: {
           date: string
           reason?: string
@@ -917,8 +1168,10 @@ export type Database = {
           directions: string | null
           id: boolean
           maps_url: string | null
+          max_active_orders: number
           max_active_reservations: number
           max_days_ahead: number
+          max_units_per_order: number
           min_lead_minutes: number
           no_show_after_minutes: number
           pickup_hours: number
@@ -926,6 +1179,7 @@ export type Database = {
           updated_at: string
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           address: string
           cancel_cutoff_minutes?: number
@@ -935,8 +1189,10 @@ export type Database = {
           directions?: string | null
           id?: boolean
           maps_url?: string | null
+          max_active_orders?: number
           max_active_reservations?: number
           max_days_ahead?: number
+          max_units_per_order?: number
           min_lead_minutes?: number
           no_show_after_minutes?: number
           pickup_hours?: number
@@ -953,8 +1209,10 @@ export type Database = {
           directions?: string | null
           id?: boolean
           maps_url?: string | null
+          max_active_orders?: number
           max_active_reservations?: number
           max_days_ahead?: number
+          max_units_per_order?: number
           min_lead_minutes?: number
           no_show_after_minutes?: number
           pickup_hours?: number
@@ -1016,6 +1274,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           id?: string
@@ -1063,6 +1322,54 @@ export type Database = {
           },
         ]
       }
+      wishlist_items: {
+        Row: {
+          created_at: string
+          customer_id: string
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          product_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wishlist_items_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "compare_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       catalog_items: {
@@ -1089,6 +1396,7 @@ export type Database = {
           try_mode: Database["public"]["Enums"]["try_mode"] | null
           variant_attributes: Json | null
         }
+        ComputedFields: never
         Relationships: []
       }
       compare_items: {
@@ -1108,6 +1416,7 @@ export type Database = {
           slug: string | null
           specs: Json | null
         }
+        ComputedFields: never
         Relationships: []
       }
       counted_demo_units: {
@@ -1121,6 +1430,7 @@ export type Database = {
           variant_name: string | null
           variant_sku: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "demo_units_variant_id_fkey"
@@ -1168,6 +1478,7 @@ export type Database = {
           unit_id: string | null
           variant_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "demo_units_area_id_fkey"
@@ -1205,6 +1516,7 @@ export type Database = {
           sort_order: number | null
           stock_qty: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "product_variants_product_id_fkey"
@@ -1236,29 +1548,63 @@ export type Database = {
         Returns: boolean
       }
       cancel_reservation: { Args: { p_code: string }; Returns: undefined }
-      close_overdue_reservations: { Args: never; Returns: number }
+      cart_add: { Args: { p_variant_id: string }; Returns: number }
+      cart_lines: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          added_at: string
+          brand_name: string
+          category_slug: string
+          image_path: string
+          model_name: string
+          price_idr: number
+          product_slug: string
+          qty: number
+          sellable: boolean
+          sku: string
+          stock_qty: number
+          variant_id: string
+          variant_name: string
+        }[]
+      }
+      cart_set_qty: {
+        Args: { p_qty: number; p_variant_id: string }
+        Returns: undefined
+      }
+      close_overdue_reservations: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       create_reservation: {
         Args: { p_note?: string; p_starts_at: string; p_variant_ids: string[] }
         Returns: string
       }
       current_app_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
-      default_reservation_area: { Args: never; Returns: string }
+      default_reservation_area: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       displace_unit_items: {
         Args: { p_period: unknown; p_unit: string }
         Returns: undefined
       }
       heal_unit_items: { Args: { p_unit: string }; Returns: undefined }
-      is_owner: { Args: never; Returns: boolean }
-      is_staff: { Args: never; Returns: boolean }
+      is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_variant_sellable: { Args: { p_variant_id: string }; Returns: boolean }
       keep_reservation_without_lost: {
         Args: { p_code: string }
         Returns: undefined
       }
       lock_variant: { Args: { p_variant: string }; Returns: undefined }
-      new_reservation_code: { Args: never; Returns: string }
+      new_order_code: { Args: Record<PropertyKey, never>; Returns: string }
+      new_reservation_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       plan_reservation: {
         Args: { p_customer: string; p_period: unknown; p_variant_ids: string[] }
         Returns: {
@@ -1267,9 +1613,12 @@ export type Database = {
           reason_variant_id: string
         }[]
       }
-      release_walk_in_units: { Args: never; Returns: number }
+      release_walk_in_units: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       reservable_units: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           area_id: string
           code: string
@@ -1279,7 +1628,7 @@ export type Database = {
         }[]
       }
       reservable_variants: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           area_id: string
           area_name: string
@@ -1306,7 +1655,7 @@ export type Database = {
         }[]
       }
       reservation_ops_check: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           items_published: boolean
           job_active: boolean
@@ -1335,7 +1684,7 @@ export type Database = {
         Args: { p_category_id: string }
         Returns: undefined
       }
-      showroom_horizon: { Args: never; Returns: string }
+      showroom_horizon: { Args: Record<PropertyKey, never>; Returns: string }
       showroom_seats: {
         Args: { p_until: string }
         Returns: {
@@ -1424,6 +1773,15 @@ export type Database = {
       demo_area_kind: "desk" | "station" | "free"
       demo_unit_status: "available" | "in_use" | "servicing" | "retired"
       image_kind: "main" | "side" | "detail"
+      order_cancelled_by: "customer" | "staff"
+      order_status:
+        | "pending"
+        | "preparing"
+        | "ready"
+        | "completed"
+        | "cancelled"
+        | "expired"
+      payment_method: "cash" | "qris" | "debit"
       reservation_status:
         | "scheduled"
         | "checked_in"
@@ -1431,6 +1789,14 @@ export type Database = {
         | "cancelled"
         | "no_show"
         | "unrecorded"
+      stock_reason:
+        | "order"
+        | "order_cancelled"
+        | "order_expired"
+        | "restock"
+        | "opname"
+        | "damaged"
+        | "sold_in_store"
       try_mode: "unit" | "station" | "free"
     }
     CompositeTypes: {
@@ -1565,6 +1931,16 @@ export const Constants = {
       demo_area_kind: ["desk", "station", "free"],
       demo_unit_status: ["available", "in_use", "servicing", "retired"],
       image_kind: ["main", "side", "detail"],
+      order_cancelled_by: ["customer", "staff"],
+      order_status: [
+        "pending",
+        "preparing",
+        "ready",
+        "completed",
+        "cancelled",
+        "expired",
+      ],
+      payment_method: ["cash", "qris", "debit"],
       reservation_status: [
         "scheduled",
         "checked_in",
@@ -1572,6 +1948,15 @@ export const Constants = {
         "cancelled",
         "no_show",
         "unrecorded",
+      ],
+      stock_reason: [
+        "order",
+        "order_cancelled",
+        "order_expired",
+        "restock",
+        "opname",
+        "damaged",
+        "sold_in_store",
       ],
       try_mode: ["unit", "station", "free"],
     },
