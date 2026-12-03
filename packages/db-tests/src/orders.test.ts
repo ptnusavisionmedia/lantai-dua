@@ -327,3 +327,31 @@ describe('batal', () => {
     }
   });
 });
+
+// Temuan review akhir: log aktivitas mencakup status pesanan (PRD PM6), dan pelakunya tidak bisa
+// direkonstruksi belakangan. Data pengambil tidak ikut disalin ke log.
+it('records who changed an order status, without the pickup details', async () => {
+  const code = await ordered('customer', [[f.vA, 1]]);
+  expect(await cancelAs('customer', code)).toBeNull();
+  const { id } = await orderOf(code);
+  const { data, error } = await adminClient()
+    .from('audit_logs')
+    .select('actor_id, action, before, after')
+    .eq('table_name', 'orders')
+    .eq('row_id', id)
+    .order('created_at');
+  expect(error).toBeNull();
+  expect(data?.map((l) => [l.action, l.after?.status])).toEqual([
+    ['insert', 'pending'],
+    ['update', 'cancelled'],
+  ]);
+  expect(data?.[1]?.actor_id).toBe(userIdOf('customer'));
+  expect(data?.[1]?.after).toEqual({
+    id,
+    code,
+    status: 'cancelled',
+    total_idr: f.prices.vA,
+    cancelled_by: 'customer',
+  });
+  expect(JSON.stringify(data)).not.toContain('Tes pengambil');
+});
